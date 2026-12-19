@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The README and the callback KDoc say how each callback should use visitor auth: `fetchToken()`
+  returns the visitor's current token, exchanging it with `/auth/reset` only once it has expired,
+  issuing a new visitor with `/auth` when there is none or `/auth/reset` answers 401, and storing
+  the new token; `createNewToken()` is where the visitor starts a new conversation;
+  `deleteChatData()` should forget the stored token once the deletion succeeds, and return failure
+  whenever the host cannot confirm the visitor's data was deleted. A host with webhook delivery
+  forgets the stored token whose `sub` is the `visitor.id` of a `visitor.data.deleted` event once
+  its signature checks out. A `fetchToken()` that resets on every call starts a new conversation
+  each time the chat starts, and the visitor never sees their earlier messages
+
 ## [1.1.1] - 2026-11-27
 
 Session metadata for the visitor's chat session, and a fix for Delete my data. A call that passes

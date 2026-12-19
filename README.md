@@ -56,6 +56,46 @@ if (isChatOpen) {
 
 Every parameter is documented in the KDoc shipped with the artifact.
 
+**Session tokens** — your backend mints visitor tokens with your Diverge API key; the SDK asks
+for them through `fetchToken()` and `createNewToken()`. A token lasts 7 days from when it was
+issued, and its `exp` claim says when it expires.
+
+- `fetchToken()` runs when the chat has no token: when it starts (the chat outlives one opening of
+  the sheet), after the API rejects its token (at once for the chat's configuration, otherwise on
+  Retry or the next open), after `sessionInvalidations()` emits and after a successful Delete my
+  data. Until the token expires, return it, so the chat continues the visitor's conversation. Once
+  it has expired, exchange it with [`POST /api/v1/chat/auth/reset`][auth-reset], which keeps the
+  visitor and starts a new conversation; when there is none, or `/auth/reset` answers 401 (more
+  than 30 days past expiry, or after the visitor's data was deleted), issue a new visitor with
+  [`POST /api/v1/chat/auth`][auth]. Store the new token as the visitor's current one before
+  returning it.
+- `createNewToken()` runs when the visitor starts a new conversation. Exchange the current token
+  with `/auth/reset`, which keeps the visitor and starts an empty conversation, or issue a new
+  visitor with `/auth` when there is none or the exchange answers 401; store the new token as the
+  visitor's current one and return it.
+- `deleteChatData()` runs when the visitor deletes their data. Delete it with
+  [`DELETE /api/v1/chat`][delete] and the visitor's token as the bearer; if that answers 401,
+  exchange the token with `/auth/reset` and try once more with the new one. Once the deletion
+  succeeds, forget the stored token before returning: the API no longer accepts it, and the chat
+  calls `fetchToken()` as soon as this returns. If there is no stored token because this callback
+  or a `visitor.data.deleted` event already removed it, the data is deleted: return success.
+  Return failure in every other case, so the visitor is not told their data was deleted when your
+  backend cannot confirm it.
+
+A token the API refuses keeps the chat on its error screen until `fetchToken()` returns one the API
+accepts. When the visitor's data is deleted elsewhere, the API sends a signed `visitor.data.deleted`
+webhook if webhook delivery is configured for the chatbot in that environment: once its signature
+checks out, forget the stored token whose `sub` claim is the event's `visitor.id`. Without webhook
+delivery, a refused token stays until it expires. `DELETE /api/v1/chat` deletes only the visitor
+whose token it is given. A visitor you replaced with a new one because `/auth/reset` refused its
+token (more than 30 days past expiry) keeps its conversations, which no API call can delete
+afterwards. Every `/auth/reset` starts a new conversation: called on every `fetchToken()` call, it
+starts one each time the chat starts, and the visitor never sees their earlier messages.
+
+[auth]: https://docs.askdiverge.ai/api#chatbot-api/tag/visitor-auth/POST/api/v1/chat/auth
+[auth-reset]: https://docs.askdiverge.ai/api#chatbot-api/tag/visitor-auth/POST/api/v1/chat/auth/reset
+[delete]: https://docs.askdiverge.ai/api#chatbot-api/tag/visitor-privacy/DELETE/api/v1/chat
+
 **`environment`** — which Diverge backend the SDK talks to. Defaults to `DivergeEnvironment.PRODUCTION`;
 a host that says nothing keeps talking to the live API. Use `DivergeEnvironment.DEVELOPMENT` to integrate
 against backend changes before they are released. The SDK owns the URLs for both.
