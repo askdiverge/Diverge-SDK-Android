@@ -40,9 +40,16 @@ internal class DashboardFontLoaderTest {
     }
 
     @Test
-    fun `a file that holds no usable font is dropped, so it is downloaded again`() = runTest {
+    fun `a sound font this device cannot use is kept, so it is not downloaded again`() = runTest {
+        val file = storedFile()
+
+        assertNull(makeSUT(read = { null }).load(font))
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun `a damaged file is dropped, so it is downloaded again`() = runTest {
         listOf<(File) -> FontFamily?>(
-            { null },
             { throw IOException("cut short") },
             { throw RuntimeException("Font asset not found") }
         ).forEach { read ->

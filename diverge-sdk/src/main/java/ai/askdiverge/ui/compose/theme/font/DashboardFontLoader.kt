@@ -5,7 +5,6 @@ import ai.askdiverge.domain.font.FontFiles
 import ai.askdiverge.domain.logging.ChatbotLogger
 import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
 import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -13,7 +12,8 @@ import kotlinx.coroutines.withContext
 /**
  * Loads the font `/config` names for Android, from the device when it has been downloaded before.
  *
- * @param read makes a family of a font file, or null when it holds no usable font.
+ * @param read makes a family of a font file. Null when the font is sound but of no use on this
+ * device; throws when the file is damaged.
  * @param ioDispatcher where the download and all file access run.
  */
 internal class DashboardFontLoader(
@@ -22,7 +22,10 @@ internal class DashboardFontLoader(
     private val ioDispatcher: CoroutineDispatcher
 ) {
 
-    /** Null, with the reason logged, when the font cannot be had; the chat keeps the host's font. */
+    /**
+     * Null when the font cannot be had, with the reason logged, or when this Android version cannot
+     * use it; the chat keeps the host's font.
+     */
     suspend fun load(font: ThemeAndroidFont): FontFamily? = withContext(ioDispatcher) {
         // Without a hash there is no slot to keep the font in.
         val sha256 = font.sha256 ?: return@withContext null
@@ -36,15 +39,12 @@ internal class DashboardFontLoader(
         }
     }
 
-    // An unusable file is dropped, so the next chat downloads it again instead of failing on it
-    // forever.
-    private fun readOrDiscard(file: File): FontFamily {
-        var family: FontFamily? = null
-        try {
-            family = read(file)
-        } finally {
-            if (family == null) file.delete()
-        }
-        return family ?: throw IOException("The chatbot's font could not be read")
+    // A damaged file is dropped, so the next chat downloads it again instead of failing on it forever.
+    // A sound one this device cannot use stays, so no later chat downloads it for nothing.
+    private fun readOrDiscard(file: File): FontFamily? = try {
+        read(file)
+    } catch (error: Exception) {
+        file.delete()
+        throw error
     }
 }

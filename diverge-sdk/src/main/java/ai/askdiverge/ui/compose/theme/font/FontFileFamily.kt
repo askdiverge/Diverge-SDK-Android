@@ -11,12 +11,15 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import java.io.File
+import java.io.IOException
 
 /**
- * The faces of [file] as a family, or null when the platform can read none of them. Every typeface
- * is created here, off the main thread, so drawing never opens the file and a damaged one is found
- * before it is used. Weights the file lacks are synthesised by Compose. When a collection holds two
- * faces of one weight and style, the first is used.
+ * The faces of [file] as a family, or null when the font is sound but this Android version cannot
+ * use it: Android 7 reads no collection. Throws when the file is damaged.
+ *
+ * Every typeface is created here, off the main thread, so drawing never opens the file and a damaged
+ * one is found before it is used. Weights the file lacks are synthesised by Compose. When a
+ * collection holds two faces of one weight and style, the first is used.
  */
 internal fun readFontFamily(file: File): FontFamily? {
     val faces = readFontFileFaces(file)
@@ -24,16 +27,12 @@ internal fun readFontFamily(file: File): FontFamily? {
         faces.flatMap { face -> face.weights.mapNotNull { face.toFont(file, it) } }
     } else {
         // Android 7 reads the first face of a file only, and a collection's may be any weight.
-        listOfNotNull(
-            faces.singleOrNull()?.let { face ->
-                LoadedFont(Typeface.createFromFile(file), face.weights.first(), face.isItalic)
-            }
-        )
+        if (faces.size > 1) return null
+        val face = faces.first()
+        listOf(LoadedFont(Typeface.createFromFile(file), face.weights.first(), face.isItalic))
     }
-    return fonts
-        .distinctBy { it.weight to it.style }
-        .takeIf { it.isNotEmpty() }
-        ?.let { FontFamily(it) }
+    if (fonts.isEmpty()) throw IOException("The platform could read no face of the font")
+    return FontFamily(fonts.distinctBy { it.weight to it.style })
 }
 
 @RequiresApi(Build.VERSION_CODES.O)

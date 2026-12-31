@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
 
@@ -64,8 +65,22 @@ internal class FontFileFacesTest {
         assertFailsWith<IOException> { read(ByteArray(0)) }
     }
 
-    private fun read(bytes: ByteArray): List<FontFileFace> =
-        readFontFileFaces(File(directory, "font").apply { writeBytes(bytes) })
+    // The stubbed Android of these tests reports API level 0, which takes the path of Android 7.
+    @Test
+    fun `on Android 7 a sound collection gives no family and a damaged file is refused`() {
+        val sound = collection(
+            { start -> face(weight = 400, start = start) },
+            { start -> face(weight = 700, start = start) }
+        )
+
+        assertNull(readFontFamily(fileOf(sound)))
+        assertFailsWith<IOException> { readFontFamily(fileOf(sound.copyOf(60))) }
+    }
+
+    private fun read(bytes: ByteArray): List<FontFileFace> = readFontFileFaces(fileOf(bytes))
+
+    private fun fileOf(bytes: ByteArray): File =
+        File(directory, "font").apply { writeBytes(bytes) }
 
     /** The header and the tables the reader looks at, as they lie at [start] in the file. */
     private fun face(
