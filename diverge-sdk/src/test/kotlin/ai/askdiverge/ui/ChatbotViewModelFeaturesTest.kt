@@ -8,6 +8,7 @@ import ai.askdiverge.domain.model.event.StreamDeltaEvent
 import ai.askdiverge.domain.model.event.StreamEvent
 import ai.askdiverge.domain.model.event.StreamPartEvent
 import ai.askdiverge.domain.model.event.delta.DeltaPartType
+import ai.askdiverge.domain.model.export.ExportDestination
 import ai.askdiverge.domain.model.form.ShowContactForm
 import ai.askdiverge.domain.model.livechat.LivechatConfig
 import ai.askdiverge.domain.model.livechat.LivechatMessage
@@ -17,6 +18,8 @@ import ai.askdiverge.domain.model.livechat.RequestHumanAgent
 import ai.askdiverge.domain.model.message.incoming.MessageRole
 import ai.askdiverge.domain.model.message.incoming.part.MessagePart
 import ai.askdiverge.domain.model.message.incoming.part.RequestImageUpload
+import ai.askdiverge.domain.usecase.ExportMyDataUseCase
+import ai.askdiverge.domain.usecase.FetchBannersUseCase
 import ai.askdiverge.domain.usecase.GetLatestMessageUseCase
 import ai.askdiverge.domain.usecase.GetMessageHistoryUseCase
 import ai.askdiverge.domain.usecase.GetSessionInvalidationsUseCase
@@ -28,6 +31,7 @@ import ai.askdiverge.ui.model.mapper.feature
 import ai.askdiverge.ui.model.message.MessageRoleUiModel
 import ai.askdiverge.ui.model.message.part.MessagePartUiModel
 import ai.askdiverge.ui.state.PendingBotMessageState
+import ai.askdiverge.ui.state.SheetType
 import ai.askdiverge.ui.streaming.DefaultPartBuilderFactory
 import ai.askdiverge.ui.streaming.StreamingMessageBuilder
 import androidx.paging.PagingData
@@ -41,7 +45,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,8 +82,22 @@ internal class ChatbotViewModelFeaturesTest {
     private val handover = RequestHumanAgent(partId = "handover")
     private val everyFeaturePart = listOf(text, sampleProductPart(), form, photoRequest, handover)
 
+    /** The features the assistant's replies have parts for. */
+    private val featuresWithParts = setOf(
+        ChatbotFeature.PRODUCT_RECOMMENDATIONS,
+        ChatbotFeature.CONTACT_FORMS,
+        ChatbotFeature.LIVECHAT
+    )
+
     private val repository = mockk<ChatbotRepository>()
     private val sendMessageUseCase = mockk<SendMessageUseCase>()
+    private val exportMyDataUseCase = mockk<ExportMyDataUseCase>(relaxed = true) {
+        coEvery { this@mockk.invoke(any()) } returns Result.success(Unit)
+    }
+    private val banner = makeBanner()
+    private val fetchBannersUseCase = mockk<FetchBannersUseCase> {
+        coEvery { this@mockk.invoke(pageUrl = any()) } returns Result.success(listOf(banner))
+    }
     private val collectorScope = CoroutineScope(UnconfinedTestDispatcher())
 
     @BeforeTest
@@ -127,7 +148,10 @@ internal class ChatbotViewModelFeaturesTest {
                 answerLivechatWith(message)
                 val viewModel = makeSUT(features, historyHead = "2026-01-01T00:00:00Z")
 
-                assertEquals(features, viewModel.receivedParts().mapNotNull { it.feature }.toSet())
+                assertEquals(
+                    features intersect featuresWithParts,
+                    viewModel.receivedParts().mapNotNull { it.feature }.toSet()
+                )
             }
         }
 
@@ -162,7 +186,7 @@ internal class ChatbotViewModelFeaturesTest {
             ).forEach { features ->
                 val parts = shownParts(features)
 
-                assertEquals(features, parts.mapNotNull { it.feature }.toSet())
+                assertEquals(features intersect featuresWithParts, parts.mapNotNull { it.feature }.toSet())
                 assertEquals(1, parts.count { it is MessagePartUiModel.RichText }, "$features")
             }
         }
@@ -217,6 +241,109 @@ internal class ChatbotViewModelFeaturesTest {
             val viewModel = makeSUT(setOf(ChatbotFeature.LIVECHAT))
 
             assertEquals(LivechatControl.END, viewModel.uiState.value.livechat.control)
+        }
+    }
+
+    @Nested
+    @DisplayName("Photos are switched by the host's features")
+    inner class Photos {
+
+        @Test
+        fun `with photos the composer offers to attach one, and by default it does not`() {
+            assertTrue(makeSUT(setOf(ChatbotFeature.PHOTOS)).canAttach())
+            assertFalse(makeSUT(DEFAULT_FEATURES).canAttach())
+            assertFalse(makeSUT(emptySet()).canAttach())
+        }
+
+        @Test
+        fun `the assistant's request for a photo needs both forms and photos`() {
+            val forms = ChatbotFeature.CONTACT_FORMS
+            val photos = ChatbotFeature.PHOTOS
+
+            assertEquals(1, photoRequests(setOf(forms, photos)))
+            assertEquals(0, photoRequests(setOf(forms)))
+            assertEquals(0, photoRequests(setOf(photos)))
+            assertEquals(0, photoRequests(DEFAULT_FEATURES))
+        }
+
+        private fun photoRequests(features: Set<ChatbotFeature>): Int =
+            historyParts(makeSUT(features, history = everyFeaturePart))
+                .count { it is MessagePartUiModel.RequestImageUpload }
+    }
+
+    @Nested
+    @DisplayName("The rating on close is switched by the host's features")
+    inner class Rating {
+
+        @Test
+        fun `with it, as by default, closing after a message asks for a rating`() {
+            listOf(setOf(ChatbotFeature.CONVERSATION_RATING), DEFAULT_FEATURES).forEach { features ->
+                val viewModel = makeSUT(features)
+                viewModel.receive(flowOf(StreamPartEvent(text)))
+
+                assertFalse(viewModel.onSheetDismissRequested(), "$features")
+                assertNotNull(viewModel.uiState.value.conversationRating)
+            }
+        }
+
+        @Test
+        fun `without it the chat closes at once`() {
+            val viewModel = makeSUT(DEFAULT_FEATURES - ChatbotFeature.CONVERSATION_RATING)
+            viewModel.receive(flowOf(StreamPartEvent(text)))
+
+            assertTrue(viewModel.onSheetDismissRequested())
+            assertNull(viewModel.uiState.value.conversationRating)
+        }
+    }
+
+    @Nested
+    @DisplayName("Banners are switched by the host's features")
+    inner class Banners {
+
+        @Test
+        fun `with them, as by default, the page's banners are fetched and shown`() {
+            listOf(setOf(ChatbotFeature.BANNERS), DEFAULT_FEATURES).forEach { features ->
+                assertEquals(listOf(banner), makeSUT(features).uiState.value.visibleBanners, "$features")
+            }
+        }
+
+        @Test
+        fun `without them none is fetched, on connecting or on a later open`() {
+            val viewModel = makeSUT(DEFAULT_FEATURES - ChatbotFeature.BANNERS)
+            viewModel.onSheetOpened("/products")
+
+            assertTrue(viewModel.uiState.value.visibleBanners.isEmpty())
+            coVerify(exactly = 0) { fetchBannersUseCase(pageUrl = any()) }
+        }
+    }
+
+    @Nested
+    @DisplayName("The data download is switched by the host's features")
+    inner class DataDownload {
+
+        private val destination = mockk<ExportDestination>()
+
+        @Test
+        fun `with it, as by default, the visitor can download their data`() {
+            listOf(setOf(ChatbotFeature.DATA_DOWNLOAD), DEFAULT_FEATURES).forEach { features ->
+                val viewModel = makeSUT(features)
+                viewModel.onSheetRequested(SheetType.Privacy)
+                viewModel.exportMyData(destination)
+
+                assertTrue(viewModel.offersDataDownload, "$features")
+            }
+            coVerify(exactly = 2) { exportMyDataUseCase(destination) }
+        }
+
+        @Test
+        fun `without it the download is not offered and nothing is exported`() {
+            val viewModel = makeSUT(DEFAULT_FEATURES - ChatbotFeature.DATA_DOWNLOAD)
+            viewModel.onSheetRequested(SheetType.Privacy)
+            viewModel.exportMyData(destination)
+
+            assertFalse(viewModel.offersDataDownload)
+            coVerify(exactly = 0) { exportMyDataUseCase(any()) }
+            coVerify(exactly = 1) { exportMyDataUseCase.discard(destination) }
         }
     }
 
@@ -302,10 +429,8 @@ internal class ChatbotViewModelFeaturesTest {
             },
             renewTokenUseCase = mockk(relaxed = true),
             deleteChatDataUseCase = mockk(relaxed = true),
-            exportMyDataUseCase = mockk(relaxed = true),
-            fetchBannersUseCase = mockk {
-                coEvery { this@mockk.invoke(pageUrl = any()) } returns Result.success(emptyList())
-            },
+            exportMyDataUseCase = exportMyDataUseCase,
+            fetchBannersUseCase = fetchBannersUseCase,
             getMessageHistoryUseCase = getMessageHistoryUseCase,
             getLatestMessageUseCase = getLatestMessageUseCase,
             patchSessionMetadataUseCase = mockk(relaxed = true),
@@ -313,7 +438,6 @@ internal class ChatbotViewModelFeaturesTest {
             streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
             uiStateHolder = ChatbotUiStateHolder(),
             currentPage = null,
-            offersAttachments = true,
             features = features,
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
@@ -329,7 +453,6 @@ internal class ChatbotViewModelFeaturesTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = false,
             dashboardFontLoader = null
         )
     }

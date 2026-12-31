@@ -6,14 +6,15 @@ package ai.askdiverge
  * photo, and for form file fields and support-ticket attachments. The SDK owns the picker and
  * encoding; the host only chooses whether photos are offered.
  *
- * Defaults to [DISABLED] on [ai.askdiverge.ui.compose.ChatbotBottomSheet]. Pass [PHOTO_LIBRARY]
- * to offer photo attach.
+ * [ChatbotFeature.PHOTOS] in `features` does the same and keeps every switch in one place. Photos are
+ * offered when either says so; the default here, [DISABLED], leaves the choice to `features`.
  */
 enum class ChatbotAttachments {
 
     /**
-     * No photo controls in the composer or on forms; required file fields make the form
-     * unavailable, and the assistant's request for a photo shows no card.
+     * Unless `features` holds [ChatbotFeature.PHOTOS]: no photo controls in the composer or on
+     * forms; required file fields make the form unavailable, and the assistant's request for a
+     * photo shows no card.
      */
     DISABLED,
 
