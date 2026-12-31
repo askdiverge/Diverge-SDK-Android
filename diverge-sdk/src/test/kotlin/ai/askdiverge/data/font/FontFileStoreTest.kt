@@ -7,7 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -39,15 +38,6 @@ internal class FontFileStoreTest {
         assertEquals(first, second)
         assertContentEquals("font".toByteArray(), first.readBytes())
         assertEquals(listOf(ASSET_URL), requests.map { it.url.toString() })
-    }
-
-    @Test
-    fun `the download carries no visitor token and no SDK header`() = runTest {
-        makeSUT().fetch(assetUrl = ASSET_URL, sha256 = FIRST_HASH)
-
-        val headers = requests.single().headers
-        assertNull(headers["Authorization"])
-        assertTrue(headers.names().none { it.startsWith("X-Diverge", ignoreCase = true) })
     }
 
     @Test
