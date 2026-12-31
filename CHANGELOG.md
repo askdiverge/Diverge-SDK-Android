@@ -43,6 +43,9 @@
 - Reset conversation now asks before it ends an open livechat session: the visitor confirms leaving
   the queue or ending the chat with the agent, with the same dialog as the livechat control, and
   nothing happens when they decline. Outside a session it resets at once, as before
+- `createNewToken()` and `deleteChatData()` are no longer cancelled when the chat is closed for good
+  while they run, such as with its activity. They run to their end, so a token your backend has
+  exchanged is stored and one whose visitor it has deleted is forgotten
 
 ## [1.1.1] - 2026-11-27
 

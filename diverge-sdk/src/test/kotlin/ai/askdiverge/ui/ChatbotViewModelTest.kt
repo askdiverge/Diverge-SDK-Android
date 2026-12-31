@@ -1265,6 +1265,27 @@ internal class ChatbotViewModelTest {
     }
 
     @Test
+    fun `a delete under way when the visitor leaves the chat for good still finishes on the host`() {
+        val backend = CompletableDeferred<Unit>()
+        var isTokenForgotten = false
+        coEvery { deleteChatDataUseCase() } coAnswers {
+            backend.await()
+            isTokenForgotten = true
+            Result.success(Unit)
+        }
+        val viewModel = createViewModel()
+        viewModel.deleteChatData()
+        val stateWhenLeft = viewModel.uiState.value
+
+        ViewModelStore().apply { put("chat", viewModel) }.clear()
+        backend.complete(Unit)
+
+        assertTrue(isTokenForgotten)
+        assertEquals(stateWhenLeft, viewModel.uiState.value)
+        coVerify(exactly = 0) { startSessionUseCase() }
+    }
+
+    @Test
     fun `conversation reset failure reports the result and stops the progress indicator`() {
         coEvery { renewTokenUseCase(any()) } returns Result.failure(IllegalStateException("boom"))
 

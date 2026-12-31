@@ -760,8 +760,13 @@ internal class ChatbotViewModel(
             // Metadata the host sets from here waits, and goes with the visitor's data.
             bindSessionMetadata()
             teardownLivechat()
-            deleteChatDataUseCase().onSuccess {
-                sessionMetadata?.clear()
+            // The host deletes the data and then forgets its token, so that finishes even when the chat
+            // is gone by then, as a reset's token exchange does.
+            val deletion = withContext(NonCancellable) { deleteChatDataUseCase() }
+            // The host's metadata outlives this chat, and what waits in it is the deleted visitor's.
+            deletion.onSuccess { sessionMetadata?.clear() }
+            ensureActive()
+            deletion.onSuccess {
                 clearConversationRatingGate()
                 forgetShownMessages()
                 uiStateHolder.onDeleteChatDataSucceeded()

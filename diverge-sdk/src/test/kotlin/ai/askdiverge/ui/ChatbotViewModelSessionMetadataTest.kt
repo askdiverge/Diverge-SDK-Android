@@ -314,6 +314,26 @@ internal class ChatbotViewModelSessionMetadataTest {
         }
 
         @Test
+        fun `metadata queued for a deleted visitor is dropped even when the chat closed meanwhile`() {
+            val deleted = CompletableDeferred<Unit>()
+            coEvery { deleteChatDataUseCase() } coAnswers {
+                deleted.await()
+                Result.success(Unit)
+            }
+            val (queue, patcher) = makeQueue()
+            val viewModel = makeSUT(queue, patcher)
+            viewModel.onChatVisible()
+            viewModel.deleteChatData()
+            queue.enqueue(screen("checkout"))
+
+            ViewModelStore().apply { put("chat", viewModel) }.clear()
+            deleted.complete(Unit)
+            makeSUT(queue, patcher).onChatVisible()
+
+            assertEquals(0, patcher.attempts)
+        }
+
+        @Test
         fun `a delete that fails sends the metadata set during it`() {
             val deleted = CompletableDeferred<Result<Unit>>()
             coEvery { deleteChatDataUseCase() } coAnswers { deleted.await() }
