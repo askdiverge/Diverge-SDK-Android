@@ -765,6 +765,20 @@ internal class ChatbotViewModel(
         }
     }
 
+    /**
+     * Header reset control. A reset ends an open livechat session, or the place in the queue, so
+     * during one it asks first, with the question the livechat control asks; the question closes on
+     * its own when the session changes. Outside a session it resets at once.
+     */
+    internal fun onResetClick() {
+        val status = uiState.value.livechat.status
+        if (!status.isInSession) {
+            resetConversation()
+        } else if (livechatActionsAllowed()) {
+            uiStateHolder.onLivechatLeaveRequested(status, isForReset = true)
+        }
+    }
+
     internal fun resetConversation() {
         fetchLatestMessageIdJob?.cancel()
         sendJob?.cancel()
@@ -1258,7 +1272,8 @@ internal class ChatbotViewModel(
             LivechatControl.START,
             LivechatControl.OFFLINE -> viewModelScope.launch { requestLivechatHandover(partId = null) }
 
-            LivechatControl.END -> uiStateHolder.onLivechatLeaveRequested(livechat.status)
+            LivechatControl.END ->
+                uiStateHolder.onLivechatLeaveRequested(livechat.status, isForReset = false)
 
             LivechatControl.HIDDEN -> Unit
         }
@@ -1266,12 +1281,17 @@ internal class ChatbotViewModel(
 
     internal fun onConfirmLeaveLivechat() {
         val asked = uiState.value.livechat.leaveAskedStatus
+        val isForReset = uiState.value.livechat.isLeaveAskedForReset
         uiStateHolder.onLivechatLeaveDismissed()
         val livechat = uiState.value.livechat
         if (!livechatActionsAllowed() || livechat.control != LivechatControl.END || asked != livechat.status) {
             return
         }
-        viewModelScope.launch { endLivechat() }
+        if (isForReset) {
+            resetConversation()
+        } else {
+            viewModelScope.launch { endLivechat() }
+        }
     }
 
     internal fun onDismissLeaveLivechat() {

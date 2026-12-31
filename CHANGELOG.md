@@ -26,6 +26,9 @@
   forgets the stored token whose `sub` is the `visitor.id` of a `visitor.data.deleted` event once
   its signature checks out. A `fetchToken()` that resets on every call starts a new conversation
   each time the chat starts, and the visitor never sees their earlier messages
+- Reset conversation now asks before it ends an open livechat session: the visitor confirms leaving
+  the queue or ending the chat with the agent, with the same dialog as the livechat control, and
+  nothing happens when they decline. Outside a session it resets at once, as before
 
 ## [1.1.1] - 2026-11-27
 
