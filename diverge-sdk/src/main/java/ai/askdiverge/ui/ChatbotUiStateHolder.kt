@@ -429,8 +429,18 @@ internal class ChatbotUiStateHolder {
         _uiState.update { it.copy(conversationRating = model) }
     }
 
-    fun onLivechatLeaveRequested(status: ai.askdiverge.domain.model.livechat.LivechatState.Status) {
-        _uiState.update { it.copy(livechat = it.livechat.copy(leaveAskedStatus = status)) }
+    fun onLivechatLeaveRequested(
+        status: ai.askdiverge.domain.model.livechat.LivechatState.Status,
+        isForReset: Boolean
+    ) {
+        _uiState.update {
+            it.copy(
+                livechat = it.livechat.copy(
+                    leaveAskedStatus = status,
+                    isLeaveAskedForReset = isForReset
+                )
+            )
+        }
     }
 
     fun onLivechatLeaveDismissed() {
