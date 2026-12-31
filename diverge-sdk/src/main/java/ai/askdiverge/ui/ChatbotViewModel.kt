@@ -1543,7 +1543,7 @@ internal class ChatbotViewModel(
             attachments: ChatbotAttachments = ChatbotAttachments.DISABLED,
             rating: ChatbotRating = ChatbotRating.ENABLED,
             sessionMetadata: ChatbotSessionMetadata? = null,
-            features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet()
+            features: Set<ChatbotFeature>
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val dependencies = ChatbotDependencies(

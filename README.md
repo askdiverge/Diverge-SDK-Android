@@ -136,13 +136,17 @@ effect.
 | | |
 |--|--|
 | `PRODUCT_RECOMMENDATIONS` | Product cards in the assistant's replies. |
-| `CONTACT_FORMS` | The assistant's contact, support-ticket and custom forms, and its photo requests. Photos anywhere in the chat also need `attachments`. |
+| `CONTACT_FORMS` | The assistant's contact, support-ticket and custom forms, and its photo requests. Picking a photo anywhere in the chat also needs `attachments`. |
 | `LIVECHAT` | The handover card, the livechat control and the waiting-room form shown while the visitor queues. Messages from an earlier livechat session stay in the conversation's history. |
 
 ```kotlin
 // Forms without livechat
 features = setOf(ChatbotFeature.PRODUCT_RECOMMENDATIONS, ChatbotFeature.CONTACT_FORMS)
 ```
+
+Without `LIVECHAT` the chat does not look for an open livechat session, and
+`onLivechatSessionChange` reports `INACTIVE`. While the visitor is with an agent elsewhere, such as on
+your website, a message sent here is refused and offered for retry until that session closes.
 
 **`onLivechatSessionChange`** — optional. Once the visitor's livechat session has been read, the
 SDK calls this with it (`LivechatSessionInfo`: inactive / waiting / active, with the agent's name /

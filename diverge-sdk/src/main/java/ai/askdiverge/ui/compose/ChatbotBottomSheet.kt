@@ -86,7 +86,8 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * every call and leaves out what arrives for a feature outside the set; a feature reaches the
  * visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when the
  * chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has no
- * effect. Defaults to every [ChatbotFeature], including those a later version adds.
+ * effect. Without [ChatbotFeature.LIVECHAT], [onLivechatSessionChange] reports an inactive session.
+ * Defaults to every [ChatbotFeature], including those a later version adds.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
