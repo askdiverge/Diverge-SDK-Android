@@ -97,7 +97,8 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * is forwarded to the Diverge backend as it is; describe the screen, never the person. When it
  * returns null or a failure, throws or takes longer than 2 seconds, [currentPage] is sent instead.
  * Called on the main thread, and again for a later send before an earlier call has returned; it is
- * cancelled when that send is. Banners keep following [currentPage]. Defaults to null, which sends
+ * cancelled when that send is. Suspend rather than block: a hook that blocks the main thread blocks
+ * the chat, and the 2 seconds cannot cut it short. Banners keep following [currentPage]. Defaults to null, which sends
  * [currentPage] every time. Pass it by name, not as a trailing lambda, so that a parameter added
  * after it leaves the call unchanged.
  */

@@ -167,7 +167,7 @@ opened from; it picks the in-chat banners and is sent with each message, form su
 handover. When the page changes while the chat is open, pass `currentPageProvider` as well: a
 `suspend` hook the SDK calls on the main thread as each of those is sent. When it returns null or a
 failure, throws or takes longer than 2 seconds, `currentPage` is sent instead, so it never holds back
-a send. Both are forwarded as they are and must describe the screen, never the person. Pass
+a send. A hook that blocks the main thread instead of suspending still blocks the chat. Both are forwarded as they are and must describe the screen, never the person. Pass
 `currentPageProvider` by name, not as a trailing lambda.
 
 ```kotlin
