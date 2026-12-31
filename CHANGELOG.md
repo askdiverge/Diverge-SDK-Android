@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `features` on `ChatbotBottomSheet` takes the `ChatbotFeature`s your app shows:
+  `PRODUCT_RECOMMENDATIONS`, `CONTACT_FORMS` and `LIVECHAT`. It defaults to every feature, so an app
+  that passes nothing keeps today's behaviour. Pass a smaller set to keep a feature out of your app
+  while the same chatbot offers it on your website, for example forms without livechat. The chat
+  requests only those features from the backend. Without `PRODUCT_RECOMMENDATIONS` it shows no
+  product cards; without `CONTACT_FORMS`, none of the assistant's forms or photo requests; without
+  `LIVECHAT`, no handover card, livechat control or waiting-room form
+
 ### Changed
 
 - The README and the callback KDoc say how each callback should use visitor auth: `fetchToken()`
