@@ -1,6 +1,7 @@
 package ai.askdiverge.ui.state
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.font.FontFamily
 import ai.askdiverge.domain.model.banner.ChatBanner
 import ai.askdiverge.domain.model.config.theme.Theme
 import ai.askdiverge.ui.attachment.PendingComposerAttachment
@@ -33,6 +34,8 @@ internal data class ChatbotUiState(
     val isResettingConversation: Boolean = false,
     val snackbarState: SnackbarState? = null,
     val theme: Theme? = null,
+    /** The dashboard's font once loaded; null when the host did not ask for it or it can't be had. */
+    val dashboardFont: FontFamily? = null,
     val livechat: LivechatUiState = LivechatUiState(),
     /** Conversation close-rating draft; null when no prompt. Separate from [LivechatUiState.rating]. */
     val conversationRating: LivechatRatingModel? = null,

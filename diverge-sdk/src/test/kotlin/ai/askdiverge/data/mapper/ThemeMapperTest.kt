@@ -172,6 +172,14 @@ internal class ThemeMapperTest {
         )
     )
 
+    @Test
+    fun `when a theme is mapped expect its Android font with the hash it is cached under`() {
+        val font = sampleThemeRemote().mapToDomain().font.android
+
+        assertEquals(expected = "https://example.com/suisse-intl.ttc", actual = font.assetUrl)
+        assertEquals(expected = "hash", actual = font.sha256)
+    }
+
     private fun sampleThemeRemote(
         surface: ThemeSurfaceRemote = ThemeSurfaceRemote(
             background_gradient_color = null,
@@ -208,7 +216,10 @@ internal class ThemeMapperTest {
         input = input,
         product_card = productCard,
         font = ThemeFontRemote(
-            android = ThemeAndroidFontRemote(asset_url = "https://example.com/suisse-intl.ttc")
+            android = ThemeAndroidFontRemote(
+                asset_url = "https://example.com/suisse-intl.ttc",
+                sha256 = "hash"
+            )
         )
     )
 }

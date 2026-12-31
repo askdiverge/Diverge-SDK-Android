@@ -144,6 +144,7 @@ tasks.register("verifyDokkaPublicApi") {
             "ai.askdiverge.ChatbotAttachments",
             "ai.askdiverge.ChatbotCallbacks",
             "ai.askdiverge.ChatbotFeature",
+            "ai.askdiverge.ChatbotFont",
             "ai.askdiverge.ChatbotRating",
             "ai.askdiverge.ChatbotSessionMetadata",
             "ai.askdiverge.DivergeEnvironment",
