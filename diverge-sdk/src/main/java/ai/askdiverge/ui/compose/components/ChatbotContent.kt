@@ -544,6 +544,7 @@ internal fun ChatbotContent(
 
         SheetType.DeleteChatData -> ChatDataDeletionBottomSheet(
             isDeleting = uiState.isDeletingChatData,
+            isDeleteEnabled = !uiState.isResettingConversation,
             onDelete = onDeleteChatData,
             onCancel = onSheetDismissed,
             onDismiss = onSheetDismissed

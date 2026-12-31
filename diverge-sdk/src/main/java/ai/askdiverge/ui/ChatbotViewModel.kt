@@ -79,6 +79,8 @@ import ai.askdiverge.ui.model.mapper.outgoingUserBubbles
 import ai.askdiverge.ui.model.mapper.toLivechatSessionInfo
 import ai.askdiverge.ui.model.message.MessageRoleUiModel
 import kotlinx.coroutines.withContext
+import ai.askdiverge.ui.page.CurrentPageProvider
+import ai.askdiverge.ui.page.resolveCurrentPage
 import ai.askdiverge.ui.rating.ConversationRatingCoordinator
 import ai.askdiverge.ui.state.ChatConnectionState
 import ai.askdiverge.ui.state.ChatbotUiState
@@ -115,6 +117,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.util.UUID
@@ -201,7 +204,7 @@ internal class ChatbotViewModel(
         submitActionUseCase = submitActionUseCase,
         fetchFormUseCase = fetchFormUseCase,
         scope = viewModelScope,
-        currentPage = { currentPage },
+        currentPage = ::pageAtSend,
         offersAttachments = offersAttachments,
         encodeDispatcher = encodeDispatcher,
         onSessionExpired = ::expireLivechat,
@@ -286,8 +289,17 @@ internal class ChatbotViewModel(
         }
         .cachedIn(viewModelScope)
 
+    // Asks the host for the page through the presentation that is composed; null while none is.
+    private var currentPageProvider: CurrentPageProvider? = null
+
     private var initJob: Job? = null
     private var sendJob: Job? = null
+
+    // The messages on screen whose request has not been made yet, in the order they were sent.
+    private val unsentMessages = mutableListOf<UnsentMessage>()
+
+    // Those a reset or delete took off the screen, until it fails or the conversation is replaced.
+    private var withheldMessages = emptyList<UnsentMessage>()
     private var fetchLatestMessageIdJob: Job? = null
     private var attachmentOpenJob: Job? = null
 
@@ -299,6 +311,10 @@ internal class ChatbotViewModel(
     private var exportJob: Job? = null
     private var bannersJob: Job? = null
     private var livechatBootstrapJob: Job? = null
+
+    // A handover still asking the host for its page. A teardown cancels it, so the request never goes
+    // out for the session, or the visitor, that follows. Null once the request is on its way.
+    private var handoverAwaitingPage: Job? = null
     private var livechatFloor: Long = 0L
     private val seenLivechatMessageIds = mutableSetOf<String>()
 
@@ -390,6 +406,19 @@ internal class ChatbotViewModel(
             is ChatConnectionState.Restarting -> Unit
         }
     }
+
+    /** A presentation of the chat offers [provider] to name the page of each send. */
+    internal fun onCurrentPageProviderAttached(provider: CurrentPageProvider) {
+        currentPageProvider = provider
+    }
+
+    /** The presentation that attached [provider] is gone; one attached since then stays. */
+    internal fun onCurrentPageProviderDetached(provider: CurrentPageProvider) {
+        if (currentPageProvider === provider) currentPageProvider = null
+    }
+
+    private suspend fun pageAtSend(): String? =
+        resolveCurrentPage(provider = currentPageProvider, openedFrom = currentPage)
 
     internal fun onInputChanged(text: String) {
         uiStateHolder.onInputChanged(text)
@@ -726,7 +755,10 @@ internal class ChatbotViewModel(
     }
 
     internal fun deleteChatData() {
+        // A reset is replacing the token the delete would go out with; the button waits for it too.
+        if (uiState.value.isResettingConversation) return
         fetchLatestMessageIdJob?.cancel()
+        withholdUnsentMessages()
         sendJob?.cancel()
         composerPhotoJob?.cancel()
         viewModelScope.launch {
@@ -758,6 +790,7 @@ internal class ChatbotViewModel(
             }.onFailure { error ->
                 ChatbotLogger.logError(error)
                 uiStateHolder.onDeleteChatDataFailed()
+                returnWithheldMessages()
                 // What waited during the delete goes to the session that kept its data.
                 bindSessionMetadata()
                 restoreLivechat(restorePoint)
@@ -781,6 +814,7 @@ internal class ChatbotViewModel(
 
     internal fun resetConversation() {
         fetchLatestMessageIdJob?.cancel()
+        withholdUnsentMessages()
         sendJob?.cancel()
         composerPhotoJob?.cancel()
         viewModelScope.launch {
@@ -807,10 +841,31 @@ internal class ChatbotViewModel(
             }.onFailure { error ->
                 ChatbotLogger.logError(error)
                 uiStateHolder.onConversationResetFailed()
+                returnWithheldMessages()
                 bindSessionMetadata()
                 restoreLivechat(restorePoint)
             }
         }
+    }
+
+    // A message that waits for its page, or for the livechat message before it, shows as sent with no
+    // request made. A reset or delete takes such messages off the screen, and returns them to the
+    // composer only if it fails, when the conversation they were written in stays.
+    private fun withholdUnsentMessages() {
+        val unsent = unsentMessages.toList()
+        withheldMessages = unsent
+        // The newest first: a livechat message goes out as soon as the one before it ends.
+        unsent.asReversed().forEach { it.job.cancel() }
+        uiStateHolder.onSendWithdrawn(unsent.flatMapTo(HashSet()) { it.bubbleIds })
+    }
+
+    private fun returnWithheldMessages() {
+        val unsent = withheldMessages
+        withheldMessages = emptyList()
+        val attachments = unsent.flatMap { it.attachments }
+        val text = unsent.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+        if (text.isEmpty() && attachments.isEmpty()) return
+        uiStateHolder.onUnsentDraftReturned(text = text, attachments = attachments)
     }
 
     // A reply in flight has not reached the session yet, so refreshing would drop it, and a reset
@@ -856,8 +911,10 @@ internal class ChatbotViewModel(
         livechatHead = maxOf(livechatHead, shown)
     }
 
-    // A conversation that replaces the one on screen has shown nothing yet.
+    // A conversation that replaces the one on screen has shown nothing yet, and gets no message
+    // written in the earlier one.
     private fun forgetShownMessages() {
+        withheldMessages = emptyList()
         historyHead.set(NOTHING_SHOWN)
         livechatHead = NOTHING_SHOWN
     }
@@ -954,14 +1011,23 @@ internal class ChatbotViewModel(
         val bubbleIds = bubbles.mapTo(HashSet()) { it.id }
         val restoredInput = inputMessage.takeIf { fromComposer }
         sendJob = viewModelScope.launch {
+            val unsent = UnsentMessage(
+                job = coroutineContext.job,
+                bubbleIds = bubbleIds,
+                text = restoredInput,
+                attachments = pending
+            )
             try {
+                unsentMessages += unsent
                 uiStateHolder.onSendStarted(bubbles, clearComposer = fromComposer)
                 ratingCoordinator.onVisitorMessage()
                 kept.forEach(uiStateHolder::addPendingAttachment)
+                val page = pageAtSend()
+                unsentMessages -= unsent
                 sendMessageUseCase(
                     message = inputMessage,
                     images = images,
-                    currentPage = currentPage
+                    currentPage = page
                 )
                     // Emits to handle event and stops collecting once the event is either 'StreamDoneEvent' or 'StreamErrorEvent'.
                     // We want to emit the StreamDoneEvent and StreamErrorEvent to handle the events and then stop collecting.
@@ -992,6 +1058,7 @@ internal class ChatbotViewModel(
                 )
                 conversationRatingCoordinator.onVisitorMessageFailed()
             } finally {
+                unsentMessages -= unsent
                 uiStateHolder.onReplyFinished()
                 showDeferredLivechat()
             }
@@ -1015,23 +1082,33 @@ internal class ChatbotViewModel(
         val previous = lastLivechatSend
         livechatSendsInFlight += 1
         lastLivechatSend = viewModelScope.launch(livechatSends) {
+            val unsent = UnsentMessage(
+                job = coroutineContext.job,
+                bubbleIds = bubbleIds,
+                text = inputMessage.takeIf { fromComposer },
+                attachments = pending
+            )
             try {
+                unsentMessages += unsent
                 // Further card taps are held until this prompt has reached the agent.
                 if (!fromComposer) uiStateHolder.onLivechatPromptSending(true)
                 uiStateHolder.onSendStarted(bubbles, clearComposer = fromComposer)
                 // Livechat has no streaming reply bubble; clear the awaiting state immediately.
                 uiStateHolder.onReplyFinished()
+                // Before the wait, so the message carries the page the visitor sent it from.
+                val page = pageAtSend()
                 previous?.join()
+                unsentMessages -= unsent
                 val stored = sendLivechatMessageUseCase(
                     message = inputMessage,
                     images = images,
-                    currentPage = currentPage,
+                    currentPage = page,
                     clientOperationId = operationId
                 ).getOrThrow()
                 // The server answers a resend with the message it stored the first time. When that
                 // copy is already on screen, this send's bubbles would show the message twice.
                 if (!seenLivechatMessageIds.add(stored.messageId)) {
-                    uiStateHolder.onLivechatSendWithdrawn(bubbleIds)
+                    uiStateHolder.onSendWithdrawn(bubbleIds)
                 }
                 raiseLivechatHead(stored.createdAt)
                 visitorHasSentMessage = true
@@ -1041,7 +1118,7 @@ internal class ChatbotViewModel(
                 expireLivechat()
             } catch (e: CancellationException) {
                 // A cancelled send leaves no bubble for a message that was never confirmed.
-                uiStateHolder.onLivechatSendWithdrawn(bubbleIds)
+                uiStateHolder.onSendWithdrawn(bubbleIds)
                 throw e
             } catch (_: Exception) {
                 val failedSend = FailedLivechatSend(
@@ -1056,6 +1133,7 @@ internal class ChatbotViewModel(
                     restoredAttachments = pending
                 )
             } finally {
+                unsentMessages -= unsent
                 if (!fromComposer) uiStateHolder.onLivechatPromptSending(false)
                 livechatSendsInFlight -= 1
                 // A cancelled send went with its session, and so do the snapshots deferred behind it.
@@ -1167,6 +1245,7 @@ internal class ChatbotViewModel(
         // The bootstrap's own expiry handling calls this too, and must not cancel itself.
         livechatBootstrapJob?.takeIf { it != currentCoroutineContext()[Job] }?.cancel()
         livechatBootstrapJob = null
+        handoverAwaitingPage?.cancel()
         waitingFormCoordinator.clear()
         ratingCoordinator.clear()
         livechatSends.cancelChildren()
@@ -1320,10 +1399,16 @@ internal class ChatbotViewModel(
             } else {
                 LivechatHandoverRequest.Source.ASSISTANT_MARKER
             }
+            handoverAwaitingPage = currentCoroutineContext()[Job]
+            val page = try {
+                pageAtSend()
+            } finally {
+                handoverAwaitingPage = null
+            }
             livechatSession.handover(
                 source = source,
                 partId = partId,
-                clientContext = LivechatClientContext.native(page = currentPage)
+                clientContext = LivechatClientContext.native(page = page)
             )
         } catch (_: LivechatRequestException.Conflict) {
             uiStateHolder.onLivechatOfflineNotice()
@@ -1548,6 +1633,14 @@ internal class ChatbotViewModel(
             }
         }
     }
+
+    /** [text] is null for a message that did not come from the composer. */
+    private class UnsentMessage(
+        val job: Job,
+        val bubbleIds: Set<String>,
+        val text: String?,
+        val attachments: List<PendingComposerAttachment>
+    )
 
     private data class FailedLivechatSend(
         val text: String,

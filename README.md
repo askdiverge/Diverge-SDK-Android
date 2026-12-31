@@ -162,6 +162,19 @@ onLivechatSessionChange = { info ->
 }
 ```
 
+**`currentPage`** and **`currentPageProvider`** — optional. `currentPage` is the page the chat was
+opened from; it picks the in-chat banners and is sent with each message, form submission and livechat
+handover. When the page changes while the chat is open, pass `currentPageProvider` as well: a
+`suspend` hook the SDK calls on the main thread as each of those is sent. When it returns null or a
+failure, throws or takes longer than 2 seconds, `currentPage` is sent instead, so it never holds back
+a send. A hook that blocks the main thread instead of suspending still blocks the chat. Both are forwarded as they are and must describe the screen, never the person. Pass
+`currentPageProvider` by name, not as a trailing lambda.
+
+```kotlin
+currentPage = "/products/sneakers",
+currentPageProvider = { Result.success(navigator.currentRoute) }
+```
+
 ### Session metadata
 
 **`sessionMetadata`** — optional. Attach what your CS systems need to identify the visitor, the
