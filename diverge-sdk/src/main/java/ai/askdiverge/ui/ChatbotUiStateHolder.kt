@@ -234,6 +234,24 @@ internal class ChatbotUiStateHolder {
         }
     }
 
+    // A send cancelled before its request went out takes its bubbles back and returns its draft. Once
+    // the bubbles are gone the conversation was replaced, and the draft of an earlier visitor must not
+    // reach the next one's composer.
+    fun onUnsentMessageWithdrawn(
+        bubbleIds: Set<String>,
+        restoredInput: String?,
+        restoredAttachments: List<PendingComposerAttachment>
+    ) {
+        _uiState.update { state ->
+            if (state.conversation.none { it.id in bubbleIds }) return@update state
+            state.copy(
+                inputMessage = restoredInput ?: state.inputMessage,
+                pendingAttachments = restoredAttachments + state.pendingAttachments,
+                conversation = state.conversation.filterNot { it.id in bubbleIds }
+            )
+        }
+    }
+
     // A failed livechat send takes back only its own bubbles and returns its draft to the composer.
     // Sends queued after it keep theirs, and an assistant reply that started meanwhile, after the
     // agent closed the session, keeps its parts and goes on streaming.

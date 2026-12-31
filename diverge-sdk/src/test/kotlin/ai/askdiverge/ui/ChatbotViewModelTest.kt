@@ -1025,6 +1025,40 @@ internal class ChatbotViewModelTest {
         }
 
         @Test
+        fun `a message still waiting for the host's page goes back to the composer when a reset fails`() {
+            coEvery { renewTokenUseCase(any()) } returns Result.failure(IllegalStateException("offline"))
+            val viewModel = createViewModel()
+            viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+            val photo = seedPendingPhoto()
+            viewModel.send(message = "hello")
+            assertEquals(2, viewModel.uiState.value.conversation.size)
+
+            viewModel.resetConversation()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.conversation.isEmpty())
+            assertEquals("hello", state.inputMessage)
+            assertEquals(listOf(photo), state.pendingAttachments)
+            assertEquals(PendingBotMessageState.None, state.pendingBotMessage)
+            verify(exactly = 0) {
+                sendMessageUseCase(message = any(), images = any(), currentPage = any())
+            }
+        }
+
+        @Test
+        fun `a message still waiting for the host's page does not reach the next visitor's composer`() =
+            runTest {
+                val viewModel = createViewModel()
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                viewModel.send(message = "hello")
+
+                sessionInvalidations.emit(Unit)
+
+                assertTrue(viewModel.uiState.value.conversation.isEmpty())
+                assertEquals("", viewModel.uiState.value.inputMessage)
+            }
+
+        @Test
         fun `a handover waiting for the host's page is dropped when the session is replaced`() = runTest {
             coEvery { renewTokenUseCase(any()) } returns Result.success(Unit)
             coEvery { deleteChatDataUseCase() } returns Result.success(Unit)

@@ -980,10 +980,21 @@ internal class ChatbotViewModel(
                 uiStateHolder.onSendStarted(bubbles, clearComposer = fromComposer)
                 ratingCoordinator.onVisitorMessage()
                 kept.forEach(uiStateHolder::addPendingAttachment)
+                val page = try {
+                    pageAtSend()
+                } catch (e: CancellationException) {
+                    // Nothing was sent, so a reset or delete that fails must not leave it looking so.
+                    uiStateHolder.onUnsentMessageWithdrawn(
+                        bubbleIds = bubbleIds,
+                        restoredInput = restoredInput,
+                        restoredAttachments = pending
+                    )
+                    throw e
+                }
                 sendMessageUseCase(
                     message = inputMessage,
                     images = images,
-                    currentPage = pageAtSend()
+                    currentPage = page
                 )
                     // Emits to handle event and stops collecting once the event is either 'StreamDoneEvent' or 'StreamErrorEvent'.
                     // We want to emit the StreamDoneEvent and StreamErrorEvent to handle the events and then stop collecting.
