@@ -63,8 +63,8 @@ import ai.askdiverge.ui.compose.theme.screenBackground
  * created.
  * @param features the parts of the chat the app shows, the one place to switch each on or off, as on
  * [ChatbotBottomSheet]. Defaults to every [ChatbotFeature] except [ChatbotFeature.PHOTOS], including
- * those a later version adds. Read once, when the chat's ViewModel is
- * created.
+ * those a later version adds. [attachments] set to [ChatbotAttachments.PHOTO_LIBRARY] keeps photos
+ * on without [ChatbotFeature.PHOTOS]. Read once, when the chat's ViewModel is created.
  * @param currentPageProvider names the page the visitor is on as each message, form submission and
  * livechat handover is sent, as on [ChatbotBottomSheet]. Defaults to null, which sends [currentPage]
  * every time. Pass it by name, not as a trailing lambda.

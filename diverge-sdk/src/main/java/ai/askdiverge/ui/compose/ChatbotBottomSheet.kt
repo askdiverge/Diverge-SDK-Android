@@ -72,11 +72,12 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * a different value passed while the sheet's ViewModel is alive has no effect. Defaults to null,
  * which sends no metadata.
  * @param features the parts of the chat the app shows, the one place to switch each on or off. The
- * chat leaves out what belongs to a feature outside the set. It requests product recommendations,
- * contact forms and livechat from the backend with every call; each reaches the visitor when it is
- * also switched on for the chatbot in the Diverge dashboard. Read once, when the
- * chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has no
- * effect. Without [ChatbotFeature.LIVECHAT] the chat does not look for an open livechat session:
+ * chat leaves out what belongs to a feature outside the set, except that [attachments] set to
+ * [ChatbotAttachments.PHOTO_LIBRARY] keeps photos on without [ChatbotFeature.PHOTOS]. It requests
+ * product recommendations, contact forms and livechat from the backend with every call; each reaches
+ * the visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when
+ * the chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has
+ * no effect. Without [ChatbotFeature.LIVECHAT] the chat does not look for an open livechat session:
  * [onLivechatSessionChange] reports [LivechatSessionInfo.Status.INACTIVE] even while the visitor is
  * with an agent elsewhere, and their messages here are then refused until that session closes.
  * Defaults to every [ChatbotFeature] except [ChatbotFeature.PHOTOS], including those a later version

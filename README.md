@@ -149,6 +149,7 @@ adds. Pass another set to keep a feature out of your app while the same chatbot 
 such as on your website; the chat leaves out what belongs to a feature outside the set. The first
 three below are also requested from the chat API with every call, and reach the visitor when they
 are switched on for the chatbot in the Diverge dashboard too. The others are switched in your app.
+`attachments = ChatbotAttachments.PHOTO_LIBRARY` keeps photos on even without `PHOTOS` in the set.
 Read once, when the chat's ViewModel is created, so changing it while the sheet's ViewModel is alive
 has no effect.
 
