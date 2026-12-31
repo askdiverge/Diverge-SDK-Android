@@ -1,9 +1,7 @@
 package ai.askdiverge.ui.compose
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
@@ -14,21 +12,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.paging.compose.collectAsLazyPagingItems
 import ai.askdiverge.ChatbotAttachments
 import ai.askdiverge.ChatbotCallbacks
 import ai.askdiverge.ChatbotFeature
@@ -37,19 +24,9 @@ import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
 import ai.askdiverge.DivergeEnvironment
 import ai.askdiverge.LivechatSessionInfo
-import ai.askdiverge.ui.ChatbotViewModel
-import ai.askdiverge.ui.attachment.AttachmentUiCallbacks
-import ai.askdiverge.ui.compose.components.ChatbotContent
-import ai.askdiverge.ui.compose.theme.ChatbotTheme
 import ai.askdiverge.ui.compose.theme.screenBackground
-import ai.askdiverge.ui.page.CurrentPageProvider
-import ai.askdiverge.ui.suggestion.SuggestionUiCallbacks
-import java.io.File
 
 private val SHEET_CORNER_RADIUS = 28.dp
-
-/** Under the app's cache directory, which the system may clear at any time. */
-private const val FONT_DIRECTORY = "ai.askdiverge/fonts"
 
 /**
  * The chatbot conversation presented as a modal bottom sheet.
@@ -130,77 +107,33 @@ fun ChatbotBottomSheet(
     currentPageProvider: (suspend () -> Result<String?>)? = null,
     font: ChatbotFont = ChatbotFont.HOST
 ) {
-    val appContext = LocalContext.current.applicationContext
-    val loadsDashboardFont = fontFamily == null && font == ChatbotFont.DASHBOARD
-    val viewModel: ChatbotViewModel = viewModel(
-        factory = ChatbotViewModel.factory(
-            chatbotCallbacks = chatbotCallbacks,
-            environment = environment,
-            currentPage = currentPage,
-            attachments = attachments,
-            rating = rating,
-            sessionMetadata = sessionMetadata,
-            features = features,
-            fontDirectory = { File(appContext.cacheDir, FONT_DIRECTORY) }.takeIf { loadsDashboardFont }
+    ChatbotPresentation(
+        chatbotCallbacks = chatbotCallbacks,
+        onDismiss = onDismiss,
+        currentPage = currentPage,
+        fontFamily = fontFamily,
+        onUrlClick = onUrlClick,
+        environment = environment,
+        attachments = attachments,
+        rating = rating,
+        onLivechatSessionChange = onLivechatSessionChange,
+        sessionMetadata = sessionMetadata,
+        features = features,
+        currentPageProvider = currentPageProvider,
+        font = font,
+        hasNavigateBackIcon = false
+    ) { canDismiss, chat ->
+        val sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { newValue -> newValue != SheetValue.Hidden || canDismiss() }
         )
-    )
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val historyPagingItems = viewModel.historyMessages.collectAsLazyPagingItems()
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { newValue ->
-            if (newValue != SheetValue.Hidden) true
-            else viewModel.onSheetDismissRequested()
-        }
-    )
 
-    LaunchedEffect(Unit) { viewModel.onSheetOpened(currentPage) }
-    // Attached while the sheet is composed, so the ViewModel that outlives it asks the latest lambda
-    // and holds on to none of the host's.
-    val latestPageProvider by rememberUpdatedState(currentPageProvider)
-    DisposableEffect(viewModel) {
-        val provider: CurrentPageProvider = {
-            latestPageProvider?.invoke() ?: Result.success(null)
-        }
-        viewModel.onCurrentPageProviderAttached(provider)
-        onDispose { viewModel.onCurrentPageProviderDetached(provider) }
-    }
-    val currentOnDismiss by rememberUpdatedState(onDismiss)
-    // Saved across a configuration change, so a rating dismiss sent while the sheet is recreated
-    // still closes it and an open rating prompt stays; a sheet the host opens again starts false
-    // and drops a dismiss and a prompt left from before.
-    var collectsDismiss by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(viewModel) {
-        if (!collectsDismiss) {
-            viewModel.onNewPresentation()
-            collectsDismiss = true
-        }
-        viewModel.dismissEvents.collect { currentOnDismiss() }
-    }
-    // Livechat polls only while the chat is on screen and the host is started.
-    LifecycleStartEffect(viewModel) {
-        viewModel.onChatVisible()
-        onStopOrDispose { viewModel.onChatHidden() }
-    }
-    // Delivered from the sheet, not the ViewModel that outlives it, so the latest lambda hears the
-    // session: once per presentation, then on each change while started.
-    val livechatSessionInfo by viewModel.livechatSessionChanges
-        .collectAsStateWithLifecycle(initialValue = null)
-    val currentOnLivechatSessionChange by rememberUpdatedState(onLivechatSessionChange)
-    LaunchedEffect(livechatSessionInfo) {
-        livechatSessionInfo?.let(currentOnLivechatSessionChange)
-    }
-
-    ChatbotTheme(
-        theme = uiState.theme,
-        fontFamily = fontFamily ?: uiState.dashboardFont
-    ) {
         ModalBottomSheet(
             // Material3 1.4 asks confirmValueChange before a swipe, scrim tap or back press hides
             // the sheet, and calls this even when that vetoed the hide. A hidden sheet closes; a
             // visible one asks the gate, which returns false while the rating prompt is open.
             onDismissRequest = {
-                if (!sheetState.isVisible || viewModel.onSheetDismissRequested()) {
+                if (!sheetState.isVisible || canDismiss()) {
                     onDismiss()
                 }
             },
@@ -217,80 +150,7 @@ fun ChatbotBottomSheet(
             },
             modifier = modifier.statusBarsPadding()
         ) {
-            // Back asks the rating gate before the sheet moves. Material's own predictive back
-            // scales the sheet down during the gesture and leaves it scaled when the gate then holds
-            // the close for the rating prompt; this handler takes the back first, so the sheet stays
-            // whole and either the prompt opens or the sheet closes.
-            BackHandler {
-                if (viewModel.onSheetDismissRequested()) {
-                    onDismiss()
-                }
-            }
-            ChatbotContent(
-                uiState = uiState,
-                historyPagingItems = historyPagingItems,
-                hasNavigateBackIcon = false,
-                onInputChange = viewModel::onInputChanged,
-                onPostMessage = viewModel::postMessage,
-                onScrolledToMessage = viewModel::onScrolledToMessage,
-                onSnackbarConsumed = viewModel::onSnackbarConsumed,
-                onSheetRequested = viewModel::onSheetRequested,
-                onSheetDismissed = viewModel::onSheetDismissed,
-                onNavigateBack = {
-                    if (viewModel.onSheetDismissRequested()) {
-                        onDismiss()
-                    }
-                },
-                onRetry = viewModel::retry,
-                onHistoryLoadFailed = viewModel::onHistoryLoadFailed,
-                modifier = Modifier.fillMaxSize(),
-                onDeleteChatData = viewModel::deleteChatData,
-                onExportChatData = viewModel::exportMyData,
-                onExportRequested = viewModel::onExportRequested,
-                onExportUnavailable = viewModel::onExportUnavailable,
-                onResetConversation = viewModel::onResetClick,
-                onFormEnsure = viewModel::onFormEnsure,
-                onFormValueChange = viewModel::onFormValueChanged,
-                onFormSubmit = viewModel::onFormSubmit,
-                onFormReload = viewModel::onFormReload,
-                offersAttachments = viewModel.offersAttachments,
-                onFormPhotoPicked = viewModel::onFormPhotoPicked,
-                onFormFileRemoved = viewModel::onFormFileRemoved,
-                onTicketAttachmentRemoved = viewModel::onTicketAttachmentRemoved,
-                onLivechatControlClick = viewModel::onLivechatControlClick,
-                onConfirmLeaveLivechat = viewModel::onConfirmLeaveLivechat,
-                onDismissLeaveLivechat = viewModel::onDismissLeaveLivechat,
-                onAcceptHumanAgent = viewModel::onAcceptHumanAgent,
-                onDeclineHumanAgent = viewModel::onDeclineHumanAgent,
-                attachmentCallbacks = AttachmentUiCallbacks(
-                    freshUrl = viewModel::freshAttachmentUrl,
-                    onOpen = viewModel::onAttachmentOpen
-                ),
-                openUrlEvents = viewModel.openUrlEvents,
-                onOpenUrlFailed = viewModel::onOpenUrlFailed,
-                onWaitingFormValueChange = viewModel::onWaitingFormValueChanged,
-                onWaitingFormSave = viewModel::onWaitingFormSave,
-                onLivechatRatingScore = viewModel::onLivechatRatingScore,
-                onLivechatRatingCommentChange = viewModel::onLivechatRatingCommentChanged,
-                onLivechatRatingSend = viewModel::onLivechatRatingSend,
-                onLivechatRatingSkip = viewModel::onLivechatRatingSkip,
-                onConversationRatingScore = viewModel::onConversationRatingScore,
-                onConversationRatingCommentChange = viewModel::onConversationRatingCommentChanged,
-                onConversationRatingSend = viewModel::onConversationRatingSend,
-                onConversationRatingSkip = viewModel::onConversationRatingSkip,
-                onConversationRatingCancel = viewModel::onConversationRatingCancel,
-                canAttach = viewModel.canAttachConsideringLivechat(),
-                onComposerPhotoPicked = viewModel::onComposerPhotoPicked,
-                onComposerPhotoPickDismissed = viewModel::onComposerPhotoPickDismissed,
-                onRemovePendingAttachment = viewModel::onRemovePendingAttachment,
-                onImageUploadPromptAddPhoto = viewModel::onImageUploadPromptAddPhoto,
-                suggestionCallbacks = SuggestionUiCallbacks(
-                    canSend = viewModel.canPostPrompt(),
-                    onSend = viewModel::postPrompt
-                ),
-                onBannerDismiss = viewModel::dismissBanner,
-                onUrlClick = onUrlClick
-            )
+            chat()
         }
     }
 }
