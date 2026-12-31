@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.emptyFlow
 /**
  * Host-app hooks the chatbot calls into. Implement this once and pass it to
  * ChatbotViewModel.factory().
+ *
+ * A [createNewToken] or [deleteChatData] under way when the chat is closed for good, such as with its
+ * activity, is not cancelled: it runs to its end, so your backend and your stored token stay in step.
  */
 interface ChatbotCallbacks {
     /**

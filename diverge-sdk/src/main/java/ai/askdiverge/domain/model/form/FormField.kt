@@ -29,7 +29,7 @@ internal data class FormField(
         TEL,
         TEXTAREA,
 
-        /** File upload — photo attach when the host offers [ai.askdiverge.ChatbotAttachments.PHOTO_LIBRARY]. */
+        /** File upload — photo attach when the chat shows [ai.askdiverge.ChatbotFeature.PHOTOS]. */
         FILE,
         DROPDOWN
     }

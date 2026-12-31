@@ -93,4 +93,4 @@ private fun ThemeProductCardRemote.mapToDomain() = ThemeProductCard(discountPric
 
 private fun ThemeFontRemote.mapToDomain() = ThemeFont(android = android.mapToDomain())
 
-private fun ThemeAndroidFontRemote.mapToDomain() = ThemeAndroidFont(assetUrl = asset_url)
+private fun ThemeAndroidFontRemote.mapToDomain() = ThemeAndroidFont(assetUrl = asset_url, sha256 = sha256)

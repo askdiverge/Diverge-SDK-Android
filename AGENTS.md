@@ -10,9 +10,10 @@ Assume every line you write is read by a senior Android engineer who did not ask
   apps. Kotlin, Jetpack Compose (Material 3), coroutines and Flow. One library module
   `:diverge-sdk` (namespace `ai.askdiverge.sdk`, code under `ai.askdiverge`) and one reference host
   `:sample`.
-- The public surface is deliberately small: `ChatbotBottomSheet`, `ChatbotCallbacks`,
-  `ChatbotLogger`, `ChatbotException`, `DivergeEnvironment`, `ChatbotAttachments`, `ChatbotRating`,
-  `LivechatSessionInfo`, `ChatbotSessionMetadata`. Everything else is `internal`.
+- The public surface is deliberately small: `ChatbotBottomSheet`, `ChatbotScreen`,
+  `ChatbotCallbacks`, `ChatbotLogger`, `ChatbotException`, `DivergeEnvironment`,
+  `ChatbotFeature`, `ChatbotAttachments`, `ChatbotRating`, `ChatbotFont`, `LivechatSessionInfo`,
+  `ChatbotSessionMetadata`. Everything else is `internal`.
 - The SDK talks only to Diverge-operated backends. Hosts choose a `DivergeEnvironment`
   (`PRODUCTION` by default, `DEVELOPMENT`); the SDK owns the URLs. Never expose a raw base URL, host
   string or endpoint path publicly, and never add a way to point the SDK at an arbitrary server.
@@ -149,8 +150,8 @@ once by `toColorOrNull()` in `ColorParsing.kt`, and are read through the theme. 
 ## 6. Architecture
 
 ```
-ui      ChatbotBottomSheet (public); ChatbotViewModel, ChatbotUiStateHolder, UI models and
-        mappers, streaming part builders, Compose components and theme
+ui      ChatbotBottomSheet and ChatbotScreen (public); ChatbotViewModel, ChatbotUiStateHolder,
+        UI models and mappers, streaming part builders, Compose components and theme
 domain  models, ChatbotRepository, use cases, ChatbotException, ChatbotLogger
 data    ChatbotRepositoryImpl, remote data source, Retrofit and SSE services, interceptors,
         Moshi DTOs and mappers, in-memory token source

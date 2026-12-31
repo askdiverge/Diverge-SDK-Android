@@ -4,16 +4,37 @@
 
 ### Added
 
-- `features` on `ChatbotBottomSheet` takes the `ChatbotFeature`s your app shows:
-  `PRODUCT_RECOMMENDATIONS`, `CONTACT_FORMS` and `LIVECHAT`. It defaults to every feature, so an app
-  that passes nothing keeps today's behaviour. Pass a smaller set to keep a feature out of your app
-  while the same chatbot offers it on your website, for example forms without livechat. The chat
-  requests only those features from the backend. Without `PRODUCT_RECOMMENDATIONS` it shows no
-  product cards; without `CONTACT_FORMS`, none of the assistant's forms or photo requests; without
-  `LIVECHAT`, no handover card, livechat control or waiting-room form
+- `features` on `ChatbotBottomSheet` takes the `ChatbotFeature`s your app shows and is the one place
+  to switch each on or off: `PRODUCT_RECOMMENDATIONS`, `CONTACT_FORMS`, `LIVECHAT`, `PHOTOS`,
+  `CONVERSATION_RATING`, `BANNERS` and `DATA_DOWNLOAD`. It defaults to every feature except `PHOTOS`,
+  so an app that passes nothing keeps today's behaviour. Pass another set to keep a feature out of
+  your app while the same chatbot offers it on your website, for example forms without livechat. The
+  chat requests only the first three from the backend, and only those in the set. Without
+  `PRODUCT_RECOMMENDATIONS` it shows no product cards; without `CONTACT_FORMS`, none of the
+  assistant's forms or photo requests; without `LIVECHAT`, no handover card, livechat control or
+  waiting-room form; without `PHOTOS`, nowhere to pick a photo; without `CONVERSATION_RATING`, no
+  question on closing the chat; without `BANNERS`, no banners and no request for them; without
+  `DATA_DOWNLOAD`, no "Download my data"
+- `attachments` and `rating` keep working beside `features`. Photos are offered when `features` has
+  `PHOTOS` or `attachments` is `PHOTO_LIBRARY`; the rating is asked when `features` has
+  `CONVERSATION_RATING` and `rating` is `ENABLED`
 - The logo set for the chatbot in the Diverge dashboard now shows at the top of the conversation,
   above the subtitle, 40 dp high and aligned left, center or right as configured. A chatbot without a
   logo, or with one that cannot be loaded, looks as before. Hosts need no change
+- `currentPageProvider` on `ChatbotBottomSheet` names the page the visitor is on as each message,
+  form submission and livechat handover is sent, for an app whose page changes while the chat is
+  open. When it returns null or a failure, throws or takes longer than 2 seconds, `currentPage` is
+  sent as before, so it never holds back a send. It defaults to null, and it comes after
+  every parameter there was, so calls that compile today still do. Pass it by name
+- `font` on `ChatbotBottomSheet` takes a `ChatbotFont`. Pass `ChatbotFont.DASHBOARD` to draw the chat
+  in the Android font set for the chatbot in the Diverge dashboard, as the iOS SDK does. The default,
+  `ChatbotFont.HOST`, keeps today's look: your theme's font, with nothing downloaded; a `fontFamily`
+  you pass wins over both. The SDK downloads the dashboard's font once, without the visitor token,
+  and keeps one font under your app's cache directory. The chat opens in your font and switches when
+  the dashboard's is ready, and stays in yours when that one cannot be loaded
+- `ChatbotScreen` shows the chat without a sheet, for a full screen or a navigation destination. It
+  takes the parameters of `ChatbotBottomSheet` and behaves the same, with a back control in its top
+  bar: the control and the system back both offer the conversation rating before `onDismiss` runs
 
 ### Changed
 
@@ -26,6 +47,18 @@
   forgets the stored token whose `sub` is the `visitor.id` of a `visitor.data.deleted` event once
   its signature checks out. A `fetchToken()` that resets on every call starts a new conversation
   each time the chat starts, and the visitor never sees their earlier messages
+- `createNewToken()` and `deleteChatData()` are no longer cancelled when the chat is closed for good
+  while they run, such as with its activity. They run to their end, so a token your backend has
+  exchanged is stored and one whose visitor it has deleted is forgotten
+- Reset conversation now asks before it ends an open livechat session: the visitor confirms leaving
+  the queue or ending the chat with the agent, with the same dialog as the livechat control, and
+  nothing happens when they decline. Outside a session it resets at once, as before
+
+### Fixed
+
+- A livechat message still waiting behind an earlier one goes back to the composer when Reset
+  conversation or Delete my data fails, unless the visitor has typed something else. It was lost
+- Delete my data can no longer be confirmed while a conversation reset is under way
 
 ## [1.1.1] - 2026-11-27
 

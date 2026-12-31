@@ -58,7 +58,7 @@ internal fun ChatbotTopBar(
                 ) {
                     Icon(
                         imageVector = ChatbotIcons.ChevronLeft,
-                        contentDescription = null // TODO: add content description
+                        contentDescription = stringResource(R.string.chat_navigate_back_content_description)
                     )
                 }
             }

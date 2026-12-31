@@ -314,6 +314,28 @@ internal class ChatbotViewModelSessionMetadataTest {
         }
 
         @Test
+        fun `a delete that finishes after its chat is gone leaves the next visitor's metadata alone`() {
+            val deleted = CompletableDeferred<Unit>()
+            coEvery { deleteChatDataUseCase() } coAnswers {
+                deleted.await()
+                Result.success(Unit)
+            }
+            val (queue, patcher) = makeQueue()
+            val viewModel = makeSUT(queue, patcher)
+            viewModel.onChatVisible()
+            viewModel.deleteChatData()
+            ViewModelStore().apply { put("chat", viewModel) }.clear()
+            queue.clear()
+            val nextChat = makeSUT(queue, patcher)
+            queue.enqueue(screen("home"))
+
+            deleted.complete(Unit)
+            nextChat.onChatVisible()
+
+            assertEquals(listOf(screen("home")), patcher.sent)
+        }
+
+        @Test
         fun `a delete that fails sends the metadata set during it`() {
             val deleted = CompletableDeferred<Result<Unit>>()
             coEvery { deleteChatDataUseCase() } coAnswers { deleted.await() }
@@ -377,8 +399,8 @@ internal class ChatbotViewModelSessionMetadataTest {
         streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
         uiStateHolder = ChatbotUiStateHolder(),
         currentPage = null,
-        offersAttachments = false,
-        features = ChatbotFeature.entries.toSet(),
+        features = ChatbotFeature.entries.toSet() -
+            setOf(ChatbotFeature.PHOTOS, ChatbotFeature.CONVERSATION_RATING),
         encodeDispatcher = UnconfinedTestDispatcher(),
         createLivechatSession = { scope ->
             LivechatSession(
@@ -393,6 +415,6 @@ internal class ChatbotViewModelSessionMetadataTest {
         patchFormValuesUseCase = mockk(relaxed = true),
         submitLivechatFeedbackUseCase = mockk(relaxed = true),
         rateConversationUseCase = mockk(relaxed = true),
-        ratingEnabled = false
+        dashboardFontLoader = null
     )
 }

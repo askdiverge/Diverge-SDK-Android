@@ -24,6 +24,7 @@ import ai.askdiverge.sdk.R
 @Composable
 internal fun ChatDataDeletionActions(
     isDeleting: Boolean,
+    isDeleteEnabled: Boolean,
     onCancelClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -46,7 +47,7 @@ internal fun ChatDataDeletionActions(
 
         Button(
             onClick = onDeleteClick,
-            enabled = !isDeleting,
+            enabled = isDeleteEnabled && !isDeleting,
             shape = RectangleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
@@ -82,6 +83,7 @@ internal fun ChatDataDeletionActions(
 private fun ChatDataDeletionActionsPreview() {
     ChatDataDeletionActions(
         isDeleting = false,
+        isDeleteEnabled = true,
         onCancelClick = {},
         onDeleteClick = {}
     )

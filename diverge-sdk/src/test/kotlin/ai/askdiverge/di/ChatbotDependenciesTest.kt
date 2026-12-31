@@ -8,7 +8,12 @@ import ai.askdiverge.data.model.message.outgoing.OutgoingMessageRemote
 import ai.askdiverge.data.model.message.outgoing.OutgoingTextPartRemote
 import ai.askdiverge.data.model.message.outgoing.SendMessageRemote
 import ai.askdiverge.data.remote.datasource.ChatbotRemoteDataSource
+import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
 import ai.askdiverge.sdk.BuildConfig
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +28,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.io.TempDir
 
 /**
  * Drives the Chatbot API calls through the client the SDK builds. No server is involved: a
@@ -119,6 +125,28 @@ internal class ChatbotDependenciesTest {
             assertProfileHeader("", emptySet())
         }
 
+        @Test
+        fun `the features the app switches alone never reach the header`() = runTest {
+            val requested = setOf(
+                ChatbotFeature.PRODUCT_RECOMMENDATIONS,
+                ChatbotFeature.CONTACT_FORMS,
+                ChatbotFeature.LIVECHAT
+            )
+            val switchedInApp = ChatbotFeature.entries.toSet() - requested
+
+            assertEquals(
+                setOf(
+                    ChatbotFeature.PHOTOS,
+                    ChatbotFeature.CONVERSATION_RATING,
+                    ChatbotFeature.BANNERS,
+                    ChatbotFeature.DATA_DOWNLOAD
+                ),
+                switchedInApp
+            )
+            switchedInApp.forEach { assertProfileHeader("", setOf(it)) }
+            assertProfileHeader("product-recommendation, customer-service", requested + switchedInApp)
+        }
+
         private suspend fun assertProfileHeader(expected: String, features: Set<ChatbotFeature>) {
             val (sut, recorder) = makeSUT(
                 environment = DivergeEnvironment.PRODUCTION,
@@ -134,6 +162,32 @@ internal class ChatbotDependenciesTest {
                 actual = recorder.requests.single().header(SdkHeadersInterceptor.CLIENT_PROFILE_HEADER)
             )
         }
+    }
+
+    @Test
+    fun `the dashboard's font is downloaded without the visitor's token or an SDK header`(
+        @TempDir directory: File
+    ) = runTest {
+        val recorder = RecordingInterceptor(body = "", contentType = "font/ttf")
+        mockkStatic(::buildFontOkHttpClient) {
+            every { buildFontOkHttpClient() } answers {
+                callOriginal().newBuilder().addInterceptor(recorder).build()
+            }
+            ChatbotDependencies(
+                chatbotCallbacks = mockk(relaxed = true),
+                environment = DivergeEnvironment.PRODUCTION,
+                features = ChatbotFeature.entries.toSet()
+            ).createDashboardFontLoader { directory }.load(
+                ThemeAndroidFont(
+                    assetUrl = "https://fonts.invalid/inter.ttc",
+                    sha256 = "a1".repeat(32)
+                )
+            )
+        }
+
+        val request = recorder.requests.single()
+        assertEquals("https://fonts.invalid/inter.ttc", request.url.toString())
+        assertEquals(emptySet(), request.headers.names())
     }
 
     @Nested

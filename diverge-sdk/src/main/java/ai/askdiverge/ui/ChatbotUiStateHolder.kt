@@ -22,6 +22,7 @@ import ai.askdiverge.ui.state.PrivacyExportNotice
 import ai.askdiverge.ui.state.SheetType
 import ai.askdiverge.ui.state.SnackbarState
 import ai.askdiverge.ui.state.SnackbarType
+import androidx.compose.ui.text.font.FontFamily
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,10 +42,14 @@ internal class ChatbotUiStateHolder {
     // Wipes the chat back to a clean "connecting" state. This is for first open only.
     // A restart goes through onRestartStarted() instead, which keeps
     // the config-derived session fields so /config does not
-    // have to be re-fetched. Dismissed banners stay hidden for the ViewModel's lifetime.
+    // have to be re-fetched. Dismissed banners stay hidden for the ViewModel's lifetime, and the
+    // font stays until the new config's has loaded, so a reconnect does not flash the host's.
     fun onConnectionStarted() {
         _uiState.update {
-            ChatbotUiState(dismissedBannerFingerprints = it.dismissedBannerFingerprints)
+            ChatbotUiState(
+                dismissedBannerFingerprints = it.dismissedBannerFingerprints,
+                dashboardFont = it.dashboardFont
+            )
         }
     }
 
@@ -63,6 +68,10 @@ internal class ChatbotUiStateHolder {
                 livechat = it.livechat.copy(config = config.livechat)
             )
         }
+    }
+
+    fun setDashboardFont(font: FontFamily?) {
+        _uiState.update { it.copy(dashboardFont = font) }
     }
 
     fun setBanners(banners: List<ChatBanner>) {
@@ -234,6 +243,21 @@ internal class ChatbotUiStateHolder {
         }
     }
 
+    // Returns messages a failed reset or delete kept from being sent. Text typed since is the draft
+    // now, and stays as it is.
+    fun onUnsentDraftReturned(
+        text: String,
+        attachments: List<PendingComposerAttachment>
+    ) {
+        _uiState.update { state ->
+            if (state.inputMessage.isNotBlank()) return@update state
+            state.copy(
+                inputMessage = text,
+                pendingAttachments = attachments + state.pendingAttachments
+            )
+        }
+    }
+
     // A failed livechat send takes back only its own bubbles and returns its draft to the composer.
     // Sends queued after it keep theirs, and an assistant reply that started meanwhile, after the
     // agent closed the session, keeps its parts and goes on streaming.
@@ -252,9 +276,9 @@ internal class ChatbotUiStateHolder {
         }
     }
 
-    // Takes a livechat send's bubbles back and leaves the input field and the snackbar as they are:
-    // the send was cancelled, or the server's copy of the message is already on screen.
-    fun onLivechatSendWithdrawn(bubbleIds: Set<String>) {
+    // Takes a send's bubbles back and leaves the input field and the snackbar as they are: the send
+    // was cancelled, or the server's copy of the message is already on screen.
+    fun onSendWithdrawn(bubbleIds: Set<String>) {
         _uiState.update { state ->
             state.copy(conversation = state.conversation.filterNot { it.id in bubbleIds })
         }
@@ -429,8 +453,18 @@ internal class ChatbotUiStateHolder {
         _uiState.update { it.copy(conversationRating = model) }
     }
 
-    fun onLivechatLeaveRequested(status: ai.askdiverge.domain.model.livechat.LivechatState.Status) {
-        _uiState.update { it.copy(livechat = it.livechat.copy(leaveAskedStatus = status)) }
+    fun onLivechatLeaveRequested(
+        status: ai.askdiverge.domain.model.livechat.LivechatState.Status,
+        isForReset: Boolean
+    ) {
+        _uiState.update {
+            it.copy(
+                livechat = it.livechat.copy(
+                    leaveAskedStatus = status,
+                    isLeaveAskedForReset = isForReset
+                )
+            )
+        }
     }
 
     fun onLivechatLeaveDismissed() {

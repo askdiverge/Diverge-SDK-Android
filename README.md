@@ -54,6 +54,24 @@ if (isChatOpen) {
 }
 ```
 
+To show the chat full screen or as a navigation destination instead, use `ChatbotScreen`. It takes
+the same parameters and adds a back control; `onDismiss` runs when the visitor goes back, after any
+rating prompt.
+
+```kotlin
+composable("chat") {
+    ChatbotScreen(
+        chatbotCallbacks = remember { HostChatbotCallbacks(session) },
+        onDismiss = { navController.popBackStack() }
+    )
+}
+```
+
+The screen keeps its content clear of the system bars, the display cutout and the keyboard, so draw
+it edge to edge. It draws in your activity's window, so set `android:windowSoftInputMode="adjustResize"`
+on that activity in your manifest, or the keyboard can cover the composer. Inside a `Scaffold`, consume the padding you apply around it
+(`Modifier.padding(padding).consumeWindowInsets(padding)`), so the same inset is not added twice.
+
 Every parameter is documented in the KDoc shipped with the artifact.
 
 **Session tokens** — your backend mints visitor tokens with your Diverge API key; the SDK asks
@@ -104,44 +122,54 @@ against backend changes before they are released. The SDK owns the URLs for both
 environment = DivergeEnvironment.DEVELOPMENT
 ```
 
-**`attachments`** — whether the visitor may pick photos: in the composer, to send to the
-assistant or a live agent, on the card shown when the assistant asks for a photo, and in in-chat
-forms. Defaults to `ChatbotAttachments.DISABLED`, which also hides that card. Pass
-`ChatbotAttachments.PHOTO_LIBRARY` to offer them through the Android Photo Picker (no storage
-permission). Read once, when the chat's ViewModel is created, so changing it while the sheet's
-ViewModel is alive has no effect.
+**`attachments`** — whether the visitor may pick photos: in the composer, to send to the assistant
+or a live agent, on the card shown when the assistant asks for a photo, and in in-chat forms.
+`ChatbotAttachments.PHOTO_LIBRARY` offers them through the Android Photo Picker (no storage
+permission), and so does `ChatbotFeature.PHOTOS` in `features`, next to the chat's other switches.
+Defaults to `ChatbotAttachments.DISABLED`, which leaves the choice to `features`. Read once, when
+the chat's ViewModel is created, so changing it while the sheet's ViewModel is alive has no effect.
 
 ```kotlin
 attachments = ChatbotAttachments.PHOTO_LIBRARY
 ```
 
 **`rating`** — whether dismissing the sheet may offer a conversation rating (`POST /chat/rate`)
-after the visitor has sent at least one message. Defaults to `ChatbotRating.ENABLED`. Pass
-`ChatbotRating.DISABLED` when the host must close immediately without that prompt. Livechat CSAT
-still owns the close when that feedback prompt applies. Read once, when the chat's ViewModel is
-created, so changing it while the sheet's ViewModel is alive has no effect.
+after the visitor has sent at least one message. `ChatbotRating.DISABLED` closes immediately without
+that prompt, and so does leaving `ChatbotFeature.CONVERSATION_RATING` out of `features`. Defaults to
+`ChatbotRating.ENABLED`, which leaves the choice to `features`. Livechat CSAT still owns the close
+when that feedback prompt applies. Read once, when the chat's ViewModel is created, so changing it
+while the sheet's ViewModel is alive has no effect.
 
 ```kotlin
 rating = ChatbotRating.DISABLED
 ```
 
-**`features`** — the parts of the chat your app shows. Defaults to every `ChatbotFeature` the SDK
-supports, including those a later version adds. Pass a smaller set to keep a feature out of your app
-while the same chatbot offers it elsewhere, such as on your website. A feature reaches the visitor
-when it is in this set and switched on for the chatbot in the Diverge dashboard. The chat sends the
-set with every call to the chat API, and leaves out what arrives for a feature outside it. Read once,
-when the chat's ViewModel is created, so changing it while the sheet's ViewModel is alive has no
-effect.
+**`features`** — the parts of the chat your app shows, and the one place to switch each on or off.
+Defaults to every `ChatbotFeature` the SDK supports except `PHOTOS`, including those a later version
+adds. Pass another set to keep a feature out of your app while the same chatbot offers it elsewhere,
+such as on your website; the chat leaves out what belongs to a feature outside the set. The first
+three below are also requested from the chat API with every call, and reach the visitor when they
+are switched on for the chatbot in the Diverge dashboard too. The others are switched in your app.
+`attachments = ChatbotAttachments.PHOTO_LIBRARY` keeps photos on even without `PHOTOS` in the set.
+Read once, when the chat's ViewModel is created, so changing it while the sheet's ViewModel is alive
+has no effect.
 
 | | |
 |--|--|
 | `PRODUCT_RECOMMENDATIONS` | Product cards in the assistant's replies. |
-| `CONTACT_FORMS` | The assistant's contact, support-ticket and custom forms, and its photo requests. Picking a photo anywhere in the chat also needs `attachments`. |
+| `CONTACT_FORMS` | The assistant's contact, support-ticket and custom forms, and its photo requests, which also need `PHOTOS`. |
 | `LIVECHAT` | The handover card, the livechat control and the waiting-room form shown while the visitor queues. Messages from an earlier livechat session stay in the conversation's history. |
+| `PHOTOS` | The composer's attach control, the card shown when the assistant asks for a photo, and photo fields in forms and support tickets. Off by default. |
+| `CONVERSATION_RATING` | The question for a rating when the visitor closes the chat. The rating of a livechat session belongs to `LIVECHAT`. |
+| `BANNERS` | The banners set in the Diverge dashboard for the page the chat is opened from. Without it they are not fetched. |
+| `DATA_DOWNLOAD` | "Download my data" on the Privacy & Data sheet. The privacy policy and "Delete my data" stay without it. |
 
 ```kotlin
-// Forms without livechat
-features = setOf(ChatbotFeature.PRODUCT_RECOMMENDATIONS, ChatbotFeature.CONTACT_FORMS)
+// Every feature, photos included
+features = ChatbotFeature.entries.toSet()
+
+// The default without livechat
+features = ChatbotFeature.entries.toSet() - setOf(ChatbotFeature.PHOTOS, ChatbotFeature.LIVECHAT)
 ```
 
 Without `LIVECHAT` the chat does not look for an open livechat session, and
@@ -160,6 +188,30 @@ intermediate changes may be skipped. Pass it by name, as below, not as a trailin
 onLivechatSessionChange = { info ->
     // e.g. badge the launcher with info.status / info.agentDisplayName
 }
+```
+
+**`font`** — which font the chat draws in when you pass no `fontFamily`. Defaults to
+`ChatbotFont.HOST`, your Material 3 theme's font. Pass `ChatbotFont.DASHBOARD` to use the Android font
+set for the chatbot in the Diverge dashboard. The SDK downloads it once and keeps one font under your
+app's cache directory; the chat opens in your theme's font, switches when the dashboard's is ready,
+and stays in yours when it cannot be loaded (on Android 7, that includes a `.ttc` collection). Read
+once, when the chat's ViewModel is created.
+
+```kotlin
+font = ChatbotFont.DASHBOARD
+```
+
+**`currentPage`** and **`currentPageProvider`** — optional. `currentPage` is the page the chat was
+opened from; it picks the in-chat banners and is sent with each message, form submission and livechat
+handover. When the page changes while the chat is open, pass `currentPageProvider` as well: a
+`suspend` hook the SDK calls on the main thread as each of those is sent. When it returns null or a
+failure, throws or takes longer than 2 seconds, `currentPage` is sent instead, so it never holds back
+a send. A hook that blocks the main thread instead of suspending still blocks the chat. Both are forwarded as they are and must describe the screen, never the person. Pass
+`currentPageProvider` by name, not as a trailing lambda.
+
+```kotlin
+currentPage = "/products/sneakers",
+currentPageProvider = { Result.success(navigator.currentRoute) }
 ```
 
 ### Session metadata

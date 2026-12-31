@@ -31,6 +31,7 @@ import ai.askdiverge.sdk.R
 @Composable
 internal fun ChatDataDeletionBottomSheet(
     isDeleting: Boolean,
+    isDeleteEnabled: Boolean,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
@@ -79,6 +80,7 @@ internal fun ChatDataDeletionBottomSheet(
 
             ChatDataDeletionActions(
                 isDeleting = isDeleting,
+                isDeleteEnabled = isDeleteEnabled,
                 onCancelClick = {
                     sheetState.hideWithAnimation(
                         scope = scope,
@@ -105,6 +107,7 @@ internal fun ChatDataDeletionBottomSheet(
 private fun ChatDataDeletionBottomSheetPreview() {
     ChatDataDeletionBottomSheet(
         isDeleting = false,
+        isDeleteEnabled = true,
         onDelete = {},
         onCancel = {},
         onDismiss = {}
