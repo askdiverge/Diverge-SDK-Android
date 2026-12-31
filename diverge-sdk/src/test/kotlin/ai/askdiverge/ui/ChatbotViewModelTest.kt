@@ -5202,7 +5202,7 @@ internal class ChatbotViewModelTest {
         }
 
         @Test
-        fun `DISABLED skips the rating prompt`() {
+        fun `without CONVERSATION_RATING a dismiss after a user message closes immediately`() {
             val viewModel = createViewModel(
                 features = ChatbotFeature.entries.toSet() - ChatbotFeature.CONVERSATION_RATING
             )

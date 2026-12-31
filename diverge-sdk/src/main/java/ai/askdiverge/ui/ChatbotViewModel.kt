@@ -170,7 +170,7 @@ internal class ChatbotViewModel(
     internal val uiState: StateFlow<ChatbotUiState> = uiStateHolder.uiState
 
     // The features the host shows, copied so the chat keeps to the set it was created with.
-    private val shownFeatures: Set<ChatbotFeature> = features.toSet()
+    internal val shownFeatures: Set<ChatbotFeature> = features.toSet()
 
     internal val offersAttachments: Boolean = ChatbotFeature.PHOTOS in shownFeatures
 
