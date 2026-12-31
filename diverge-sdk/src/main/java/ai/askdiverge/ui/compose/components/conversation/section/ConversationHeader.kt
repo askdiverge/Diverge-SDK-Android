@@ -36,6 +36,7 @@ internal fun LazyListScope.conversationHeader(
     welcomeMessage: String,
     subtitle: SubtitleUiModel?,
     botAvatarUrl: String,
+    logo: HeaderLogo? = null,
     onUrlClick: ((String) -> Unit)? = null
 ) {
     val visibility = historyHeaderVisibility(
@@ -66,6 +67,9 @@ internal fun LazyListScope.conversationHeader(
                         onUrlClick = onUrlClick
                     )
                 }
+
+                // The list runs newest to oldest, so the last item declared is drawn topmost.
+                logo?.let { headerLogo(it) }
             }
 
             if (visibility.showError) {
