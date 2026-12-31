@@ -755,6 +755,8 @@ internal class ChatbotViewModel(
     }
 
     internal fun deleteChatData() {
+        // A reset is replacing the token the delete would go out with; the button waits for it too.
+        if (uiState.value.isResettingConversation) return
         fetchLatestMessageIdJob?.cancel()
         withholdUnsentMessages()
         sendJob?.cancel()

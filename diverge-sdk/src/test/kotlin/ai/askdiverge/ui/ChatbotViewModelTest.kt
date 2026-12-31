@@ -1165,6 +1165,52 @@ internal class ChatbotViewModelTest {
         }
 
         @Test
+        fun `livechat messages that wait only for the one before them are not sent by a reset`() = runTest {
+            coEvery { renewTokenUseCase(any()) } returns Result.failure(IllegalStateException("offline"))
+            val sendLivechat = mockk<SendLivechatMessageUseCase>()
+            coEvery {
+                sendLivechat(
+                    message = any(),
+                    images = any(),
+                    currentPage = any(),
+                    clientOperationId = any()
+                )
+            } coAnswers { awaitCancellation() }
+            val viewModel = createLivechatViewModel(livechatRepository(livechatSync()), sendLivechat) {
+                awaitCancellation()
+            }
+            listOf("one", "two", "three").forEach { viewModel.send(message = it) }
+
+            viewModel.resetConversation()
+
+            assertEquals("two\nthree", viewModel.uiState.value.inputMessage)
+            coVerify(exactly = 1) {
+                sendLivechat(
+                    message = any(),
+                    images = any(),
+                    currentPage = any(),
+                    clientOperationId = any()
+                )
+            }
+        }
+
+        @Test
+        fun `a delete does not start while a reset is under way`() {
+            val token = CompletableDeferred<Result<Unit>>()
+            coEvery { renewTokenUseCase(any()) } coAnswers { token.await() }
+            val viewModel = createViewModel()
+            viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+            viewModel.send(message = "hello")
+            viewModel.resetConversation()
+
+            viewModel.deleteChatData()
+            token.complete(Result.failure(IllegalStateException("offline")))
+
+            coVerify(exactly = 0) { deleteChatDataUseCase() }
+            assertEquals("hello", viewModel.uiState.value.inputMessage)
+        }
+
+        @Test
         fun `a message still waiting for the host's page does not reach the next visitor's composer`() =
             runTest {
                 val viewModel = createViewModel()
