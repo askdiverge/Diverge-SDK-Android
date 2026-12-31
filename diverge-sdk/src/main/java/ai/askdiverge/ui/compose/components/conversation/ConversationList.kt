@@ -16,11 +16,13 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import ai.askdiverge.domain.model.config.theme.header.ThemeHeader
 import ai.askdiverge.ui.compose.components.conversation.collapsingspace.CollapsingSpaceState
 import ai.askdiverge.ui.compose.components.conversation.section.conversationHeader
 import ai.askdiverge.ui.compose.components.conversation.section.earlierMessages
 import ai.askdiverge.ui.compose.components.conversation.section.latestUserMessageAndItsReply
 import ai.askdiverge.ui.compose.components.conversation.section.messageHistory
+import ai.askdiverge.ui.compose.components.conversation.section.rememberHeaderLogo
 import ai.askdiverge.ui.compose.previewprovider.ConversationPreviewProvider
 import ai.askdiverge.ui.compose.previewprovider.emptyEndOfPaginationHistory
 import ai.askdiverge.ui.attachment.AttachmentUiCallbacks
@@ -44,6 +46,7 @@ internal fun ConversationList(
     inputBarHeightPx: IntState,
     listState: LazyListState,
     modifier: Modifier = Modifier,
+    header: ThemeHeader? = null,
     formCallbacks: FormUiCallbacks = FormUiCallbacks.None,
     livechatCallbacks: LivechatUiCallbacks = LivechatUiCallbacks.None,
     attachmentCallbacks: AttachmentUiCallbacks = AttachmentUiCallbacks.None,
@@ -51,6 +54,7 @@ internal fun ConversationList(
     onUrlClick: ((String) -> Unit)? = null
 ) {
     val partitioned = remember(liveMessages) { liveMessages.partitioned() }
+    val headerLogo = rememberHeaderLogo(header)
 
     // Keyed on the newest user bubble, so each send starts with a space of its own rather than
     // inheriting how far the previous one was collapsed, also when it joins an unanswered turn.
@@ -112,6 +116,7 @@ internal fun ConversationList(
             welcomeMessage = welcomeMessage,
             subtitle = subtitle,
             botAvatarUrl = botAvatarUrl,
+            logo = headerLogo,
             onUrlClick = onUrlClick
         )
     }

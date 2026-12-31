@@ -11,6 +11,9 @@
   requests only those features from the backend. Without `PRODUCT_RECOMMENDATIONS` it shows no
   product cards; without `CONTACT_FORMS`, none of the assistant's forms or photo requests; without
   `LIVECHAT`, no handover card, livechat control or waiting-room form
+- The logo set for the chatbot in the Diverge dashboard now shows at the top of the conversation,
+  above the subtitle, 40 dp high and aligned left, center or right as configured. A chatbot without a
+  logo, or with one that cannot be loaded, looks as before. Hosts need no change
 
 ### Changed
 

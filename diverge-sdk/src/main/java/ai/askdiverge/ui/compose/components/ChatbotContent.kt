@@ -469,7 +469,8 @@ internal fun ChatbotContent(
                         ),
                         suggestionCallbacks = suggestionCallbacks,
                         onUrlClick = onUrlClick,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        header = uiState.theme?.header
                     )
 
                     ScrollToBottomButton(
