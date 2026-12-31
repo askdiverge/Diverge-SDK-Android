@@ -882,7 +882,8 @@ internal class ChatbotViewModel(
     }
 
     // A chat without livechat takes the livechat block of a chatbot without livechat, so it shows no
-    // control and reads no session.
+    // control and opens or resumes no session. It reads the livechat log only for a fresh link to an
+    // attachment in the history.
     private fun Config.forShownFeatures(): Config =
         if (ChatbotFeature.LIVECHAT in shownFeatures) {
             this

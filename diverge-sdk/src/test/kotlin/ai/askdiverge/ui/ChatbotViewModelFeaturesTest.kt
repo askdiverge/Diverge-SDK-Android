@@ -186,7 +186,7 @@ internal class ChatbotViewModelFeaturesTest {
         private val withoutLivechat = ChatbotFeature.entries.toSet() - ChatbotFeature.LIVECHAT
 
         @Test
-        fun `it shows no livechat control and reads no session`() {
+        fun `it shows no livechat control and resumes no open session`() {
             answerLivechatWith()
 
             val viewModel = makeSUT(withoutLivechat)
