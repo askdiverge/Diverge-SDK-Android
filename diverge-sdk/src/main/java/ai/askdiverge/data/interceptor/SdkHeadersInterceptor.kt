@@ -10,7 +10,7 @@ import okhttp3.Response
  * `/api/v1/` path prefix.
  *
  * @param sdkVersion SemVer of the SDK release, from `VERSION`.
- * @param clientProfiles every feature this build requests. The backend grants the subset the
+ * @param clientProfiles every feature this chat requests. The backend grants the subset the
  * caller is eligible for.
  */
 internal class SdkHeadersInterceptor(
@@ -43,7 +43,7 @@ internal class SdkHeadersInterceptor(
         /** SemVer of the SDK release, from `VERSION`. */
         const val SDK_VERSION_HEADER = "X-Diverge-SDK-Version"
 
-        /** The features the build requests, as a comma-separated list; see [ClientProfile]. */
+        /** The features the chat requests, as a comma-separated list; see [ClientProfile]. */
         const val CLIENT_PROFILE_HEADER = "X-Diverge-Client-Profile"
     }
 }

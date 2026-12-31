@@ -1,8 +1,9 @@
 package ai.askdiverge.data.interceptor
 
 /**
- * A chat feature this SDK build requests from the backend. The build sends every profile it
- * requests on each authenticated call, as a comma-separated list in
+ * A chat feature a chat requests from the backend: one for each feature the host configures, with
+ * contact forms and livechat together requested as customer service. The chat sends every profile
+ * it requests on each authenticated call, as a comma-separated list in
  * [SdkHeadersInterceptor.CLIENT_PROFILE_HEADER].
  *
  * The backend grants a subset of the list and registers the assistant's tools for the granted
@@ -29,10 +30,23 @@ internal enum class ClientProfile(val wireValue: String) {
     PRODUCT_RECOMMENDATION("product-recommendation"),
 
     /**
-     * In-chat contact, support-ticket and custom forms. The backend registers the form tools for
-     * it.
+     * Customer service in the chat: [CONTACT_FORMS] and [LIVECHAT] together. A chat that shows
+     * both sends this value in their place.
      */
-    CUSTOMER_SERVICE("customer-service");
+    CUSTOMER_SERVICE("customer-service"),
+
+    /**
+     * Contact, support-ticket and custom forms (`show_contact_form`, `show_support_ticket`,
+     * `show_form`) and the assistant's photo requests (`request_image_upload`). A chat sends it
+     * when it shows forms with livechat off.
+     */
+    CONTACT_FORMS("contact-forms"),
+
+    /**
+     * The handover to a human agent (`request_human_agent`) and the livechat session that follows.
+     * A chat sends it when it shows livechat with contact forms off.
+     */
+    LIVECHAT("livechat");
 
     companion object {
 

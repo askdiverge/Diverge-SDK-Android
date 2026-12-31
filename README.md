@@ -125,6 +125,29 @@ created, so changing it while the sheet's ViewModel is alive has no effect.
 rating = ChatbotRating.DISABLED
 ```
 
+**`features`** — the parts of the chat your app shows. Defaults to every `ChatbotFeature` the SDK
+supports, including those a later version adds. Pass a smaller set to keep a feature out of your app
+while the same chatbot offers it elsewhere, such as on your website. A feature reaches the visitor
+when it is in this set and switched on for the chatbot in the Diverge dashboard. The chat sends the
+set with every call to the chat API, and leaves out what arrives for a feature outside it. Read once,
+when the chat's ViewModel is created, so changing it while the sheet's ViewModel is alive has no
+effect.
+
+| | |
+|--|--|
+| `PRODUCT_RECOMMENDATIONS` | Product cards in the assistant's replies. |
+| `CONTACT_FORMS` | The assistant's contact, support-ticket and custom forms, and its photo requests. Picking a photo anywhere in the chat also needs `attachments`. |
+| `LIVECHAT` | The handover card, the livechat control and the waiting-room form shown while the visitor queues. Messages from an earlier livechat session stay in the conversation's history. |
+
+```kotlin
+// Forms without livechat
+features = setOf(ChatbotFeature.PRODUCT_RECOMMENDATIONS, ChatbotFeature.CONTACT_FORMS)
+```
+
+Without `LIVECHAT` the chat does not look for an open livechat session, and
+`onLivechatSessionChange` reports `INACTIVE`. While the visitor is with an agent elsewhere, such as on
+your website, a message sent here is refused and offered for retry until that session closes.
+
 **`onLivechatSessionChange`** — optional. Once the visitor's livechat session has been read, the
 SDK calls this with it (`LivechatSessionInfo`: inactive / waiting / active, with the agent's name /
 closed) on each presentation of the sheet, then on every change while the sheet is on screen. Use

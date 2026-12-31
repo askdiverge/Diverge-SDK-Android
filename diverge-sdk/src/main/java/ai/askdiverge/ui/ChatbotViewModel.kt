@@ -2,6 +2,7 @@ package ai.askdiverge.ui
 
 import ai.askdiverge.ChatbotAttachments
 import ai.askdiverge.ChatbotCallbacks
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.LivechatSessionInfo
 import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
@@ -16,6 +17,7 @@ import ai.askdiverge.domain.livechat.LivechatSnapshot
 import ai.askdiverge.domain.logging.ChatbotLogger
 import ai.askdiverge.domain.metadata.SessionMetadataQueue
 import ai.askdiverge.domain.model.AttachmentUrl
+import ai.askdiverge.domain.model.Config
 import ai.askdiverge.domain.model.export.ExportDestination
 import ai.askdiverge.domain.model.livechat.LivechatClientContext
 import ai.askdiverge.domain.model.livechat.LivechatCloseReason
@@ -71,6 +73,7 @@ import ai.askdiverge.ui.form.ImageAttachmentEncoder
 import ai.askdiverge.ui.form.WaitingFormCoordinator
 import ai.askdiverge.ui.livechat.LivechatRatingCoordinator
 import ai.askdiverge.ui.model.ChatBubbleUiModel
+import ai.askdiverge.ui.model.mapper.isShownWith
 import ai.askdiverge.ui.model.mapper.mapToUi
 import ai.askdiverge.ui.model.mapper.outgoingUserBubbles
 import ai.askdiverge.ui.model.mapper.toLivechatSessionInfo
@@ -147,6 +150,7 @@ internal class ChatbotViewModel(
     // reuses on another page reports that page with banners, messages, forms and handovers.
     private var currentPage: String?,
     internal val offersAttachments: Boolean,
+    features: Set<ChatbotFeature>,
     private val encodeDispatcher: CoroutineDispatcher,
     createLivechatSession: (CoroutineScope) -> LivechatSession,
     submitActionUseCase: SubmitActionUseCase,
@@ -159,6 +163,9 @@ internal class ChatbotViewModel(
 ) : ViewModel() {
 
     internal val uiState: StateFlow<ChatbotUiState> = uiStateHolder.uiState
+
+    // The features the host shows, copied so the chat keeps to the set it was created with.
+    private val shownFeatures: Set<ChatbotFeature> = features.toSet()
 
     /**
      * The visitor's livechat session for the host: the current one when collected, then each
@@ -273,7 +280,7 @@ internal class ChatbotViewModel(
             ).map { pagingData ->
                 pagingData.flatMap { message ->
                     raiseHistoryHead(message.createdAt)
-                    message.mapToUi(offersAttachments = offersAttachments)
+                    message.toShownBubbles()
                 }
             }
         }
@@ -855,7 +862,8 @@ internal class ChatbotViewModel(
         initJob = viewModelScope.launch {
             teardownLivechat()
             initializeUseCase()
-                .onSuccess { config ->
+                .onSuccess { loaded ->
+                    val config = loaded.forShownFeatures()
                     uiStateHolder.onConfigLoaded(config)
                     // The chat has a session now, so the metadata set before it goes.
                     bindSessionMetadata()
@@ -872,6 +880,16 @@ internal class ChatbotViewModel(
                 }
         }
     }
+
+    // A chat without livechat takes the livechat block of a chatbot without livechat, so it shows no
+    // control and opens or resumes no session. It reads the livechat log only for a fresh link to an
+    // attachment in the history.
+    private fun Config.forShownFeatures(): Config =
+        if (ChatbotFeature.LIVECHAT in shownFeatures) {
+            this
+        } else {
+            copy(livechat = LivechatConfig.serverDefaults)
+        }
 
     /**
      * Fetches the banners for [currentPage] in its own job, so connecting never waits for them.
@@ -1453,7 +1471,7 @@ internal class ChatbotViewModel(
         val added = messages.filter { seenLivechatMessageIds.add(it.messageId) && it.isNewerThan(head) }
         added.forEach { raiseLivechatHead(it.createdAt) }
         uiStateHolder.onLivechatMessages(
-            added.asReversed().flatMap { it.toMessage().mapToUi(offersAttachments = offersAttachments) }
+            added.asReversed().flatMap { it.toMessage().toShownBubbles() }
         )
     }
 
@@ -1462,6 +1480,10 @@ internal class ChatbotViewModel(
         val createdAt = createdAt.toEpochMillisOrNull() ?: return true
         return createdAt > shownThrough
     }
+
+    // The message's bubbles, without the parts of features the host switched off.
+    private fun Message.toShownBubbles(): List<ChatBubbleUiModel> =
+        mapToUi(offersAttachments = offersAttachments).filter { it.part.isShownWith(shownFeatures) }
 
     private fun handleStreamEvent(
         event: StreamEvent,
@@ -1472,15 +1494,18 @@ internal class ChatbotViewModel(
         when (event) {
             is StreamDeltaEvent -> {
                 val parts = streamingMessageBuilder.process(event)
+                    .filter { it.isShownWith(shownFeatures) }
                 if (parts.isNotEmpty()) {
                     uiStateHolder.onReplyStreaming(parts)
                 }
             }
 
-            is StreamPartEvent -> event.part.mapToUi(offersAttachments = offersAttachments)?.let { part ->
-                formCoordinator.ensureFormPart(part)
-                uiStateHolder.onReplyPartFinished(part)
-            }
+            is StreamPartEvent -> event.part.mapToUi(offersAttachments = offersAttachments)
+                ?.takeIf { it.isShownWith(shownFeatures) }
+                ?.let { part ->
+                    formCoordinator.ensureFormPart(part)
+                    uiStateHolder.onReplyPartFinished(part)
+                }
 
             is StreamDoneEvent -> {
                 uiStateHolder.onLastMessageReceived(event.message.id)
@@ -1517,12 +1542,14 @@ internal class ChatbotViewModel(
             currentPage: String? = null,
             attachments: ChatbotAttachments = ChatbotAttachments.DISABLED,
             rating: ChatbotRating = ChatbotRating.ENABLED,
-            sessionMetadata: ChatbotSessionMetadata? = null
+            sessionMetadata: ChatbotSessionMetadata? = null,
+            features: Set<ChatbotFeature>
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val dependencies = ChatbotDependencies(
                     chatbotCallbacks = chatbotCallbacks,
-                    environment = environment
+                    environment = environment,
+                    features = features
                 )
                 ChatbotViewModel(
                     initializeUseCase = dependencies.initializeUseCase,
@@ -1543,6 +1570,7 @@ internal class ChatbotViewModel(
                     uiStateHolder = ChatbotUiStateHolder(),
                     currentPage = currentPage,
                     offersAttachments = attachments == ChatbotAttachments.PHOTO_LIBRARY,
+                    features = features,
                     encodeDispatcher = Dispatchers.Default,
                     createLivechatSession = { scope -> dependencies.createLivechatSession(scope) },
                     submitActionUseCase = dependencies.submitActionUseCase,
