@@ -14,6 +14,11 @@
 - The logo set for the chatbot in the Diverge dashboard now shows at the top of the conversation,
   above the subtitle, 40 dp high and aligned left, center or right as configured. A chatbot without a
   logo, or with one that cannot be loaded, looks as before. Hosts need no change
+- `currentPageProvider` on `ChatbotBottomSheet` names the page the visitor is on as each message,
+  form submission and livechat handover is sent, for an app whose page changes while the chat is
+  open. When it returns null or a failure, throws or takes longer than 2 seconds, `currentPage` is
+  sent as before, so it never holds back a send. It defaults to null, and it is the last parameter,
+  so calls that compile today still do. Pass it by name
 
 ### Changed
 
@@ -29,6 +34,12 @@
 - Reset conversation now asks before it ends an open livechat session: the visitor confirms leaving
   the queue or ending the chat with the agent, with the same dialog as the livechat control, and
   nothing happens when they decline. Outside a session it resets at once, as before
+
+### Fixed
+
+- A livechat message still waiting behind an earlier one goes back to the composer when Reset
+  conversation or Delete my data fails, unless the visitor has typed something else. It was lost
+- Delete my data can no longer be confirmed while a conversation reset is under way
 
 ## [1.1.1] - 2026-11-27
 

@@ -66,6 +66,7 @@ import ai.askdiverge.ui.model.mapper.toUserMessageItem
 import ai.askdiverge.ui.model.message.part.LivechatNoteKind
 import ai.askdiverge.ui.model.message.part.MessagePartUiModel
 import ai.askdiverge.ui.model.message.part.text.RichTextBlockUiModel
+import ai.askdiverge.ui.page.CurrentPageProvider
 import ai.askdiverge.ui.state.ChatConnectionState
 import ai.askdiverge.ui.state.PendingBotMessageState
 import ai.askdiverge.ui.state.PrivacyExportNotice
@@ -938,6 +939,315 @@ internal class ChatbotViewModelTest {
                     currentPage = "/checkout",
                     clientOperationId = any()
                 )
+            }
+        }
+
+        private val restarts = listOf(
+            ChatbotViewModel::resetConversation,
+            ChatbotViewModel::deleteChatData
+        )
+
+        @Test
+        fun `each message reports the page the host names as it is sent`() {
+            every {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = any())
+            } returns emptyFlow()
+            var page: String? = "/checkout"
+
+            val viewModel = createViewModel(currentPage = "/products")
+            viewModel.onCurrentPageProviderAttached { Result.success(page) }
+            viewModel.send()
+            page = "/confirmation"
+            viewModel.send()
+            page = null
+            viewModel.send()
+
+            verifyOrder {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/checkout")
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/confirmation")
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/products")
+            }
+        }
+
+        @Test
+        fun `once the chat is gone its hook is no longer asked, but a newer one still is`() {
+            every {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = any())
+            } returns emptyFlow()
+            val earlier: CurrentPageProvider = { Result.success("/earlier") }
+            val newer: CurrentPageProvider = { Result.success("/newer") }
+
+            val viewModel = createViewModel(currentPage = "/products")
+            viewModel.onCurrentPageProviderAttached(earlier)
+            viewModel.onCurrentPageProviderAttached(newer)
+            viewModel.onCurrentPageProviderDetached(earlier)
+            viewModel.send()
+            viewModel.onCurrentPageProviderDetached(newer)
+            viewModel.send()
+
+            verifyOrder {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/newer")
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/products")
+            }
+        }
+
+        @Test
+        fun `a livechat message and a handover report the page the host names`() = runTest {
+            val sendLivechat = mockk<SendLivechatMessageUseCase>()
+            coEvery {
+                sendLivechat(
+                    message = any(),
+                    images = any(),
+                    currentPage = any(),
+                    clientOperationId = any()
+                )
+            } returns Result.success(livechatMessage(id = "server-1", role = MessageRole.USER))
+            val repository = livechatRepository(
+                livechatSync(status = LivechatState.Status.INACTIVE),
+                livechatSync()
+            )
+            coEvery { repository.requestLivechatHandover(any()) } returns
+                Result.success(LivechatState.Status.ACTIVE)
+            val viewModel = createLivechatViewModel(repository, sendLivechat) {
+                awaitCancellation()
+            }
+            viewModel.onCurrentPageProviderAttached { Result.success("/checkout") }
+
+            viewModel.onAcceptHumanAgent("marker-9")
+            viewModel.send(message = "hi")
+
+            coVerify {
+                repository.requestLivechatHandover(
+                    match { it.clientContext?.currentPageUrl == "/checkout" }
+                )
+                sendLivechat(
+                    message = "hi",
+                    images = any(),
+                    currentPage = "/checkout",
+                    clientOperationId = any()
+                )
+            }
+        }
+
+        @Test
+        fun `a message waiting for the host's page goes back to the composer when a reset or delete fails`() {
+            coEvery { renewTokenUseCase(any()) } returns Result.failure(IllegalStateException("offline"))
+            coEvery { deleteChatDataUseCase() } returns Result.failure(IllegalStateException("offline"))
+
+            restarts.forEach { restart ->
+                val viewModel = createViewModel()
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                val photo = seedPendingPhoto()
+                viewModel.send(message = "hello")
+                assertEquals(2, viewModel.uiState.value.conversation.size)
+
+                restart(viewModel)
+
+                val state = viewModel.uiState.value
+                assertTrue(state.conversation.isEmpty())
+                assertEquals("hello", state.inputMessage)
+                assertEquals(listOf(photo), state.pendingAttachments)
+                assertEquals(PendingBotMessageState.None, state.pendingBotMessage)
+            }
+            verify(exactly = 0) {
+                sendMessageUseCase(message = any(), images = any(), currentPage = any())
+            }
+        }
+
+        @Test
+        fun `a message waiting for the host's page is gone once a reset or delete succeeds`() {
+            coEvery { renewTokenUseCase(any()) } returns Result.success(Unit)
+            coEvery { deleteChatDataUseCase() } returns Result.success(Unit)
+
+            restarts.forEach { restart ->
+                val viewModel = createViewModel()
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                seedPendingPhoto()
+                viewModel.send(message = "hello")
+
+                restart(viewModel)
+
+                val state = viewModel.uiState.value
+                assertTrue(state.conversation.isEmpty())
+                assertEquals("", state.inputMessage)
+                assertTrue(state.pendingAttachments.isEmpty())
+            }
+        }
+
+        @Test
+        fun `text typed while a message waits for the host's page stays whatever the reset comes to`() {
+            listOf(Result.success(Unit), Result.failure(IllegalStateException("offline"))).forEach { result ->
+                coEvery { renewTokenUseCase(any()) } returns result
+                val viewModel = createViewModel()
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                viewModel.send(message = "hello")
+                viewModel.onInputChanged("half typed")
+
+                viewModel.resetConversation()
+
+                assertTrue(viewModel.uiState.value.conversation.isEmpty())
+                assertEquals("half typed", viewModel.uiState.value.inputMessage)
+            }
+        }
+
+        @Test
+        fun `text typed while a reset that fails is under way stays`() {
+            val token = CompletableDeferred<Result<Unit>>()
+            coEvery { renewTokenUseCase(any()) } coAnswers { token.await() }
+            val viewModel = createViewModel()
+            viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+            viewModel.send(message = "hello")
+
+            viewModel.resetConversation()
+            assertTrue(viewModel.uiState.value.conversation.isEmpty())
+            assertEquals("", viewModel.uiState.value.inputMessage)
+            viewModel.onInputChanged("half typed")
+            token.complete(Result.failure(IllegalStateException("offline")))
+
+            assertEquals("half typed", viewModel.uiState.value.inputMessage)
+        }
+
+        @Test
+        fun `a message a reset withheld does not reach a visitor who signs in before the reset fails`() =
+            runTest {
+                val token = CompletableDeferred<Result<Unit>>()
+                coEvery { renewTokenUseCase(any()) } coAnswers { token.await() }
+                val viewModel = createViewModel()
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                viewModel.send(message = "hello")
+                viewModel.resetConversation()
+
+                sessionInvalidations.emit(Unit)
+                token.complete(Result.failure(IllegalStateException("offline")))
+
+                assertEquals("", viewModel.uiState.value.inputMessage)
+            }
+
+        @Test
+        fun `livechat messages not sent yet go back to the composer only when the reset fails`() = runTest {
+            listOf(
+                Result.failure<Unit>(IllegalStateException("offline")) to "two\nthree",
+                Result.success(Unit) to ""
+            ).forEach { (result, draft) ->
+                coEvery { renewTokenUseCase(any()) } returns result
+                val sendLivechat = mockk<SendLivechatMessageUseCase>()
+                coEvery {
+                    sendLivechat(
+                        message = any(),
+                        images = any(),
+                        currentPage = any(),
+                        clientOperationId = any()
+                    )
+                } coAnswers { awaitCancellation() }
+                val repository = livechatRepository(livechatSync())
+                coEvery { repository.closeLivechat(any()) } returns Result.success(Unit)
+                val viewModel = createLivechatViewModel(repository, sendLivechat) { awaitCancellation() }
+                // The first is on its way, the second waits for it, the third for the page.
+                viewModel.send(message = "one")
+                viewModel.send(message = "two")
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                viewModel.send(message = "three")
+                assertEquals(3, viewModel.messageBubbles().size)
+
+                viewModel.resetConversation()
+
+                assertTrue(viewModel.messageBubbles().isEmpty())
+                assertEquals(draft, viewModel.uiState.value.inputMessage)
+                coVerify(exactly = 1) {
+                    sendLivechat(
+                        message = any(),
+                        images = any(),
+                        currentPage = any(),
+                        clientOperationId = any()
+                    )
+                }
+            }
+        }
+
+        @Test
+        fun `livechat messages that wait only for the one before them are not sent by a reset`() = runTest {
+            coEvery { renewTokenUseCase(any()) } returns Result.failure(IllegalStateException("offline"))
+            val sendLivechat = mockk<SendLivechatMessageUseCase>()
+            coEvery {
+                sendLivechat(
+                    message = any(),
+                    images = any(),
+                    currentPage = any(),
+                    clientOperationId = any()
+                )
+            } coAnswers { awaitCancellation() }
+            val viewModel = createLivechatViewModel(livechatRepository(livechatSync()), sendLivechat) {
+                awaitCancellation()
+            }
+            listOf("one", "two", "three").forEach { viewModel.send(message = it) }
+
+            viewModel.resetConversation()
+
+            assertEquals("two\nthree", viewModel.uiState.value.inputMessage)
+            coVerify(exactly = 1) {
+                sendLivechat(
+                    message = any(),
+                    images = any(),
+                    currentPage = any(),
+                    clientOperationId = any()
+                )
+            }
+        }
+
+        @Test
+        fun `a delete does not start while a reset is under way`() {
+            val token = CompletableDeferred<Result<Unit>>()
+            coEvery { renewTokenUseCase(any()) } coAnswers { token.await() }
+            val viewModel = createViewModel()
+            viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+            viewModel.send(message = "hello")
+            viewModel.resetConversation()
+
+            viewModel.deleteChatData()
+            token.complete(Result.failure(IllegalStateException("offline")))
+
+            coVerify(exactly = 0) { deleteChatDataUseCase() }
+            assertEquals("hello", viewModel.uiState.value.inputMessage)
+        }
+
+        @Test
+        fun `a message still waiting for the host's page does not reach the next visitor's composer`() =
+            runTest {
+                val viewModel = createViewModel()
+                viewModel.onCurrentPageProviderAttached { awaitCancellation() }
+                viewModel.send(message = "hello")
+
+                sessionInvalidations.emit(Unit)
+
+                assertTrue(viewModel.uiState.value.conversation.isEmpty())
+                assertEquals("", viewModel.uiState.value.inputMessage)
+            }
+
+        @Test
+        fun `a handover waiting for the host's page is dropped when the session is replaced`() = runTest {
+            coEvery { renewTokenUseCase(any()) } returns Result.success(Unit)
+            coEvery { deleteChatDataUseCase() } returns Result.success(Unit)
+            val replacements = listOf<suspend (ChatbotViewModel) -> Unit>(
+                { sessionInvalidations.emit(Unit) },
+                { it.deleteChatData() },
+                { it.resetConversation() }
+            )
+
+            replacements.forEach { replaceSession ->
+                val repository = livechatRepository(livechatSync(status = LivechatState.Status.INACTIVE))
+                val page = CompletableDeferred<Result<String?>>()
+                val viewModel = createLivechatViewModel(repository, mockk(relaxed = true)) {
+                    awaitCancellation()
+                }
+                viewModel.onCurrentPageProviderAttached { page.await() }
+                viewModel.onAcceptHumanAgent("marker-9")
+                assertTrue(viewModel.uiState.value.livechat.isBusy)
+
+                replaceSession(viewModel)
+                page.complete(Result.success("/checkout"))
+
+                assertFalse(viewModel.uiState.value.livechat.isBusy)
+                coVerify(exactly = 0) { repository.requestLivechatHandover(any()) }
             }
         }
 

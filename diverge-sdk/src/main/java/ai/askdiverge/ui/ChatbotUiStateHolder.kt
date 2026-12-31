@@ -234,6 +234,21 @@ internal class ChatbotUiStateHolder {
         }
     }
 
+    // Returns messages a failed reset or delete kept from being sent. Text typed since is the draft
+    // now, and stays as it is.
+    fun onUnsentDraftReturned(
+        text: String,
+        attachments: List<PendingComposerAttachment>
+    ) {
+        _uiState.update { state ->
+            if (state.inputMessage.isNotBlank()) return@update state
+            state.copy(
+                inputMessage = text,
+                pendingAttachments = attachments + state.pendingAttachments
+            )
+        }
+    }
+
     // A failed livechat send takes back only its own bubbles and returns its draft to the composer.
     // Sends queued after it keep theirs, and an assistant reply that started meanwhile, after the
     // agent closed the session, keeps its parts and goes on streaming.
@@ -252,9 +267,9 @@ internal class ChatbotUiStateHolder {
         }
     }
 
-    // Takes a livechat send's bubbles back and leaves the input field and the snackbar as they are:
-    // the send was cancelled, or the server's copy of the message is already on screen.
-    fun onLivechatSendWithdrawn(bubbleIds: Set<String>) {
+    // Takes a send's bubbles back and leaves the input field and the snackbar as they are: the send
+    // was cancelled, or the server's copy of the message is already on screen.
+    fun onSendWithdrawn(bubbleIds: Set<String>) {
         _uiState.update { state ->
             state.copy(conversation = state.conversation.filterNot { it.id in bubbleIds })
         }
