@@ -1,7 +1,7 @@
 # WCAG 2.1 AA checklist (Android SDK-owned UI)
 
 Target: [WCAG 2.1 Level AA](https://www.w3.org/WAI/WCAG21/quickref/?levels=aa) for UI the Diverge SDK owns:
-`ChatbotBottomSheet` and its content. Host chrome is out of scope.
+`ChatbotBottomSheet`, `ChatbotScreen` and their content. Host chrome is out of scope.
 
 Use alongside [`talkback-checklist.md`](talkback-checklist.md).
 

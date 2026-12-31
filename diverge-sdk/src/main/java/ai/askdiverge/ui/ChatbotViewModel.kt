@@ -118,6 +118,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -759,7 +760,11 @@ internal class ChatbotViewModel(
             // Metadata the host sets from here waits, and goes with the visitor's data.
             bindSessionMetadata()
             teardownLivechat()
-            deleteChatDataUseCase().onSuccess {
+            // The host deletes the data and then forgets its token, so that finishes even when the chat
+            // is gone by then, as a reset's token exchange does.
+            val deletion = withContext(NonCancellable) { deleteChatDataUseCase() }
+            ensureActive()
+            deletion.onSuccess {
                 sessionMetadata?.clear()
                 clearConversationRatingGate()
                 forgetShownMessages()
@@ -815,10 +820,16 @@ internal class ChatbotViewModel(
             val closeOnServer = livechatSession.isInSession
             teardownLivechat()
             // The open session is closed only once the host has supplied the new token, while the
-            // current one is still in place, so a failed reset leaves it open.
-            renewTokenUseCase(
-                beforeReplacing = { if (closeOnServer) closeLivechatForReset() }
-            ).onSuccess {
+            // current one is still in place, so a failed reset leaves it open. The host may be trading
+            // its token for the new one, so that finishes even when the chat is gone by then; a chat
+            // that is gone takes no result.
+            val renewal = withContext(NonCancellable) {
+                renewTokenUseCase(
+                    beforeReplacing = { if (closeOnServer) closeLivechatForReset() }
+                )
+            }
+            ensureActive()
+            renewal.onSuccess {
                 clearConversationRatingGate()
                 teardownLivechat()
                 forgetShownMessages()

@@ -3,8 +3,9 @@ package ai.askdiverge
 /**
  * Which font the chat draws in when the host passes no `fontFamily`.
  *
- * Defaults to [HOST] on [ai.askdiverge.ui.compose.ChatbotBottomSheet]. Pass [DASHBOARD] to follow
- * the font chosen for the chatbot in the Diverge dashboard, as the web widget and the iOS SDK do.
+ * Defaults to [HOST] on [ai.askdiverge.ui.compose.ChatbotBottomSheet] and
+ * [ai.askdiverge.ui.compose.ChatbotScreen]. Pass [DASHBOARD] to follow the font chosen for the
+ * chatbot in the Diverge dashboard, as the web widget and the iOS SDK do.
  */
 enum class ChatbotFont {
 
