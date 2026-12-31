@@ -82,8 +82,9 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * session. Pass the same instance to every sheet. Read once, when the chat's ViewModel is created:
  * a different value passed while the sheet's ViewModel is alive has no effect. Defaults to null,
  * which sends no metadata.
- * @param features the parts of the chat the app requests from the backend with every call. A feature
- * reaches the visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when the
+ * @param features the parts of the chat the app shows. The chat requests them from the backend with
+ * every call and leaves out what arrives for a feature outside the set; a feature reaches the
+ * visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when the
  * chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has no
  * effect. Defaults to every [ChatbotFeature], including those a later version adds.
  */

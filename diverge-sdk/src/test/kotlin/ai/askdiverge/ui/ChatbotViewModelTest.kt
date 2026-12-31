@@ -1,5 +1,6 @@
 package ai.askdiverge.ui
 
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.data.model.message.incoming.MessagePageRemote
 import ai.askdiverge.data.model.message.incoming.MessageRemote
 import ai.askdiverge.data.model.message.incoming.MessageRoleRemote
@@ -215,6 +216,7 @@ internal class ChatbotViewModelTest {
         uiStateHolder = uiStateHolder,
         currentPage = currentPage,
         offersAttachments = offersAttachments,
+        features = ChatbotFeature.entries.toSet(),
         encodeDispatcher = encodeDispatcher,
         createLivechatSession = { scope ->
             LivechatSession(
@@ -2801,6 +2803,7 @@ internal class ChatbotViewModelTest {
             uiStateHolder = uiStateHolder,
             currentPage = null,
             offersAttachments = true,
+            features = ChatbotFeature.entries.toSet(),
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
                 LivechatSession(repository = repository, scope = scope, delayMs = { tick.receive() })
@@ -3612,6 +3615,7 @@ internal class ChatbotViewModelTest {
             uiStateHolder = uiStateHolder,
             currentPage = null,
             offersAttachments = false,
+            features = ChatbotFeature.entries.toSet(),
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
                 LivechatSession(
@@ -4181,6 +4185,7 @@ internal class ChatbotViewModelTest {
             uiStateHolder = uiStateHolder,
             currentPage = null,
             offersAttachments = true,
+            features = ChatbotFeature.entries.toSet(),
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
                 LivechatSession(repository = repository, scope = scope, delayMs = { tick.receive() })
@@ -5963,6 +5968,7 @@ internal class ChatbotViewModelTest {
             uiStateHolder = uiStateHolder,
             currentPage = null,
             offersAttachments = offersAttachments,
+            features = ChatbotFeature.entries.toSet(),
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
                 LivechatSession(repository = repository, scope = scope, delayMs = delayMs)

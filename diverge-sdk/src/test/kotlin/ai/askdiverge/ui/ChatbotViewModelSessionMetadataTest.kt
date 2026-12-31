@@ -1,5 +1,6 @@
 package ai.askdiverge.ui
 
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.domain.ChatbotRepository
 import ai.askdiverge.domain.exception.SessionMetadataRequestException
 import ai.askdiverge.domain.livechat.LivechatSession
@@ -377,6 +378,7 @@ internal class ChatbotViewModelSessionMetadataTest {
         uiStateHolder = ChatbotUiStateHolder(),
         currentPage = null,
         offersAttachments = false,
+        features = ChatbotFeature.entries.toSet(),
         encodeDispatcher = UnconfinedTestDispatcher(),
         createLivechatSession = { scope ->
             LivechatSession(
