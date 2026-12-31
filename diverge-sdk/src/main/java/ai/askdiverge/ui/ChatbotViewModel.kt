@@ -304,6 +304,10 @@ internal class ChatbotViewModel(
     private var exportJob: Job? = null
     private var bannersJob: Job? = null
     private var livechatBootstrapJob: Job? = null
+
+    // A handover still asking the host for its page. A teardown cancels it, so the request never goes
+    // out for the session, or the visitor, that follows. Null once the request is on its way.
+    private var handoverAwaitingPage: Job? = null
     private var livechatFloor: Long = 0L
     private val seenLivechatMessageIds = mutableSetOf<String>()
 
@@ -1187,6 +1191,7 @@ internal class ChatbotViewModel(
         // The bootstrap's own expiry handling calls this too, and must not cancel itself.
         livechatBootstrapJob?.takeIf { it != currentCoroutineContext()[Job] }?.cancel()
         livechatBootstrapJob = null
+        handoverAwaitingPage?.cancel()
         waitingFormCoordinator.clear()
         ratingCoordinator.clear()
         livechatSends.cancelChildren()
@@ -1340,10 +1345,16 @@ internal class ChatbotViewModel(
             } else {
                 LivechatHandoverRequest.Source.ASSISTANT_MARKER
             }
+            handoverAwaitingPage = currentCoroutineContext()[Job]
+            val page = try {
+                pageAtSend()
+            } finally {
+                handoverAwaitingPage = null
+            }
             livechatSession.handover(
                 source = source,
                 partId = partId,
-                clientContext = LivechatClientContext.native(page = pageAtSend())
+                clientContext = LivechatClientContext.native(page = page)
             )
         } catch (_: LivechatRequestException.Conflict) {
             uiStateHolder.onLivechatOfflineNotice()

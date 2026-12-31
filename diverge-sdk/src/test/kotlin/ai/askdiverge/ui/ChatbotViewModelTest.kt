@@ -1025,6 +1025,34 @@ internal class ChatbotViewModelTest {
         }
 
         @Test
+        fun `a handover waiting for the host's page is dropped when the session is replaced`() = runTest {
+            coEvery { renewTokenUseCase(any()) } returns Result.success(Unit)
+            coEvery { deleteChatDataUseCase() } returns Result.success(Unit)
+            val replacements = listOf<suspend (ChatbotViewModel) -> Unit>(
+                { sessionInvalidations.emit(Unit) },
+                { it.deleteChatData() },
+                { it.resetConversation() }
+            )
+
+            replacements.forEach { replaceSession ->
+                val repository = livechatRepository(livechatSync(status = LivechatState.Status.INACTIVE))
+                val page = CompletableDeferred<Result<String?>>()
+                val viewModel = createLivechatViewModel(repository, mockk(relaxed = true)) {
+                    awaitCancellation()
+                }
+                viewModel.onCurrentPageProviderAttached { page.await() }
+                viewModel.onAcceptHumanAgent("marker-9")
+                assertTrue(viewModel.uiState.value.livechat.isBusy)
+
+                replaceSession(viewModel)
+                page.complete(Result.success("/checkout"))
+
+                assertFalse(viewModel.uiState.value.livechat.isBusy)
+                coVerify(exactly = 0) { repository.requestLivechatHandover(any()) }
+            }
+        }
+
+        @Test
         fun `a handover reports the page of the latest open`() = runTest {
             val inactive = livechatSync(status = LivechatState.Status.INACTIVE)
             val repository = livechatRepository(inactive)
