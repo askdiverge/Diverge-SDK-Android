@@ -22,6 +22,7 @@ import ai.askdiverge.ui.state.PrivacyExportNotice
 import ai.askdiverge.ui.state.SheetType
 import ai.askdiverge.ui.state.SnackbarState
 import ai.askdiverge.ui.state.SnackbarType
+import androidx.compose.ui.text.font.FontFamily
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,10 +42,14 @@ internal class ChatbotUiStateHolder {
     // Wipes the chat back to a clean "connecting" state. This is for first open only.
     // A restart goes through onRestartStarted() instead, which keeps
     // the config-derived session fields so /config does not
-    // have to be re-fetched. Dismissed banners stay hidden for the ViewModel's lifetime.
+    // have to be re-fetched. Dismissed banners stay hidden for the ViewModel's lifetime, and the
+    // font stays until the new config's has loaded, so a reconnect does not flash the host's.
     fun onConnectionStarted() {
         _uiState.update {
-            ChatbotUiState(dismissedBannerFingerprints = it.dismissedBannerFingerprints)
+            ChatbotUiState(
+                dismissedBannerFingerprints = it.dismissedBannerFingerprints,
+                dashboardFont = it.dashboardFont
+            )
         }
     }
 
@@ -63,6 +68,10 @@ internal class ChatbotUiStateHolder {
                 livechat = it.livechat.copy(config = config.livechat)
             )
         }
+    }
+
+    fun setDashboardFont(font: FontFamily?) {
+        _uiState.update { it.copy(dashboardFont = font) }
     }
 
     fun setBanners(banners: List<ChatBanner>) {

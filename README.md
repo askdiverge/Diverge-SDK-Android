@@ -162,6 +162,17 @@ onLivechatSessionChange = { info ->
 }
 ```
 
+**`font`** — which font the chat draws in when you pass no `fontFamily`. Defaults to
+`ChatbotFont.HOST`, your Material 3 theme's font. Pass `ChatbotFont.DASHBOARD` to use the Android font
+set for the chatbot in the Diverge dashboard. The SDK downloads it once and keeps one font under your
+app's cache directory; the chat opens in your theme's font, switches when the dashboard's is ready,
+and stays in yours when it cannot be loaded (on Android 7, that includes a `.ttc` collection). Read
+once, when the chat's ViewModel is created.
+
+```kotlin
+font = ChatbotFont.DASHBOARD
+```
+
 **`currentPage`** and **`currentPageProvider`** — optional. `currentPage` is the page the chat was
 opened from; it picks the in-chat banners and is sent with each message, form submission and livechat
 handover. When the page changes while the chat is open, pass `currentPageProvider` as well: a

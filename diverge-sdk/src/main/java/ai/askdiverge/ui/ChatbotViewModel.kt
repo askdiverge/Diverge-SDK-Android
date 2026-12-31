@@ -18,6 +18,7 @@ import ai.askdiverge.domain.logging.ChatbotLogger
 import ai.askdiverge.domain.metadata.SessionMetadataQueue
 import ai.askdiverge.domain.model.AttachmentUrl
 import ai.askdiverge.domain.model.Config
+import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
 import ai.askdiverge.domain.model.export.ExportDestination
 import ai.askdiverge.domain.model.livechat.LivechatClientContext
 import ai.askdiverge.domain.model.livechat.LivechatCloseReason
@@ -67,6 +68,7 @@ import ai.askdiverge.domain.usecase.SubmitActionUseCase
 import ai.askdiverge.domain.usecase.SubmitLivechatFeedbackUseCase
 import ai.askdiverge.domain.model.message.outgoing.OutgoingImageInput
 import ai.askdiverge.ui.attachment.PendingComposerAttachment
+import ai.askdiverge.ui.compose.theme.font.DashboardFontLoader
 import ai.askdiverge.ui.form.FormCoordinator
 import ai.askdiverge.ui.form.FormPhotoDestination
 import ai.askdiverge.ui.form.ImageAttachmentEncoder
@@ -119,6 +121,7 @@ import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -162,7 +165,9 @@ internal class ChatbotViewModel(
     patchFormValuesUseCase: PatchFormValuesUseCase,
     submitLivechatFeedbackUseCase: SubmitLivechatFeedbackUseCase,
     rateConversationUseCase: RateConversationUseCase,
-    ratingEnabled: Boolean
+    ratingEnabled: Boolean,
+    // Null unless the host asked for the dashboard's font.
+    private val dashboardFontLoader: DashboardFontLoader?
 ) : ViewModel() {
 
     internal val uiState: StateFlow<ChatbotUiState> = uiStateHolder.uiState
@@ -310,6 +315,7 @@ internal class ChatbotViewModel(
     // reconnect cancels it.
     private var exportJob: Job? = null
     private var bannersJob: Job? = null
+    private var fontJob: Job? = null
     private var livechatBootstrapJob: Job? = null
 
     // A handover still asking the host for its page. A teardown cancels it, so the request never goes
@@ -927,6 +933,7 @@ internal class ChatbotViewModel(
         composerPhotoJob?.cancel()
         exportJob?.cancel()
         bannersJob?.cancel()
+        fontJob?.cancel()
         forgetShownMessages()
         uiStateHolder.onConnectionStarted()
         bindSessionMetadata()
@@ -940,6 +947,7 @@ internal class ChatbotViewModel(
                     bindSessionMetadata()
                     waitingFormCoordinator.configure(config.livechatWaitingFormId)
                     loadBanners()
+                    loadDashboardFont(config.theme.font.android)
                     getLatestMessageUseCase().onSuccess { latest ->
                         uiStateHolder.onLastMessageReceived(latest?.id)
                         raiseHistoryHead(latest?.createdAt)
@@ -972,6 +980,12 @@ internal class ChatbotViewModel(
         bannersJob = viewModelScope.launch {
             fetchBannersUseCase(pageUrl = currentPage).onSuccess(uiStateHolder::setBanners)
         }
+    }
+
+    // In a job of its own, so the chat opens in the host's font and never waits for this one.
+    private fun loadDashboardFont(font: ThemeAndroidFont) {
+        val loader = dashboardFontLoader ?: return
+        fontJob = viewModelScope.launch { uiStateHolder.setDashboardFont(loader.load(font)) }
     }
 
     internal fun dismissBanner(banner: ChatBanner) {
@@ -1656,7 +1670,9 @@ internal class ChatbotViewModel(
             attachments: ChatbotAttachments = ChatbotAttachments.DISABLED,
             rating: ChatbotRating = ChatbotRating.ENABLED,
             sessionMetadata: ChatbotSessionMetadata? = null,
-            features: Set<ChatbotFeature>
+            features: Set<ChatbotFeature>,
+            /** Where the dashboard's font is kept; null when the chat does not load it. */
+            fontDirectory: (() -> File)?
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val dependencies = ChatbotDependencies(
@@ -1692,7 +1708,8 @@ internal class ChatbotViewModel(
                     patchFormValuesUseCase = dependencies.patchFormValuesUseCase,
                     submitLivechatFeedbackUseCase = dependencies.submitLivechatFeedbackUseCase,
                     rateConversationUseCase = dependencies.rateConversationUseCase,
-                    ratingEnabled = rating == ChatbotRating.ENABLED
+                    ratingEnabled = rating == ChatbotRating.ENABLED,
+                    dashboardFontLoader = fontDirectory?.let(dependencies::createDashboardFontLoader)
                 )
             }
         }

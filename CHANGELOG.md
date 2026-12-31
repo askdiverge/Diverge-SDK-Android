@@ -17,8 +17,14 @@
 - `currentPageProvider` on `ChatbotBottomSheet` names the page the visitor is on as each message,
   form submission and livechat handover is sent, for an app whose page changes while the chat is
   open. When it returns null or a failure, throws or takes longer than 2 seconds, `currentPage` is
-  sent as before, so it never holds back a send. It defaults to null, and it is the last parameter,
-  so calls that compile today still do. Pass it by name
+  sent as before, so it never holds back a send. It defaults to null, and it comes after
+  every parameter there was, so calls that compile today still do. Pass it by name
+- `font` on `ChatbotBottomSheet` takes a `ChatbotFont`. Pass `ChatbotFont.DASHBOARD` to draw the chat
+  in the Android font set for the chatbot in the Diverge dashboard, as the iOS SDK does. The default,
+  `ChatbotFont.HOST`, keeps today's look: your theme's font, with nothing downloaded; a `fontFamily`
+  you pass wins over both. The SDK downloads the dashboard's font once, without the visitor token,
+  and keeps one font under your app's cache directory. The chat opens in your font and switches when
+  the dashboard's is ready, and stays in yours when that one cannot be loaded
 
 ### Changed
 
