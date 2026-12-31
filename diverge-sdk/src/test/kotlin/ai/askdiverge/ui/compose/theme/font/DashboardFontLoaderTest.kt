@@ -1,0 +1,80 @@
+package ai.askdiverge.ui.compose.theme.font
+
+import androidx.compose.ui.text.font.FontFamily
+import ai.askdiverge.data.font.FontFileStore
+import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import java.io.File
+import java.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.io.TempDir
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@DisplayName("DashboardFontLoader")
+internal class DashboardFontLoaderTest {
+
+    @TempDir
+    lateinit var directory: File
+
+    private val store = mockk<FontFileStore>()
+    private val font = ThemeAndroidFont(assetUrl = "https://cdn.example.com/inter.ttc", sha256 = "hash")
+
+    @Test
+    fun `the family of the stored file is returned and the file is kept`() = runTest {
+        val file = storedFile()
+        val sut = makeSUT(read = { if (it == file) FontFamily.Serif else null })
+
+        assertEquals(FontFamily.Serif, sut.load(font))
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun `a file that holds no usable font is dropped, so it is downloaded again`() = runTest {
+        listOf<(File) -> FontFamily?>(
+            { null },
+            { throw IOException("cut short") },
+            { throw RuntimeException("Font asset not found") }
+        ).forEach { read ->
+            val file = storedFile()
+
+            assertNull(makeSUT(read = read).load(font))
+            assertFalse(file.exists())
+        }
+    }
+
+    @Test
+    fun `a font that cannot be downloaded gives none`() = runTest {
+        coEvery { store.fetch(any(), any()) } throws IOException("offline")
+
+        assertNull(makeSUT(read = { FontFamily.Serif }).load(font))
+    }
+
+    @Test
+    fun `a font without a hash is not requested`() = runTest {
+        assertNull(makeSUT(read = { FontFamily.Serif }).load(font.copy(sha256 = null)))
+
+        coVerify(exactly = 0) { store.fetch(any(), any()) }
+    }
+
+    private fun storedFile(): File = File(directory, "hash").also {
+        it.writeText("font")
+        coEvery { store.fetch(assetUrl = font.assetUrl, sha256 = "hash") } returns it
+    }
+
+    private fun TestScope.makeSUT(read: (File) -> FontFamily?) = DashboardFontLoader(
+        store = store,
+        read = read,
+        ioDispatcher = UnconfinedTestDispatcher(testScheduler)
+    )
+}

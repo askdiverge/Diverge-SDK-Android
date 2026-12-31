@@ -108,7 +108,7 @@ internal fun sampleTheme(): Theme = Theme(
         sendButtonIconColor = null
     ),
     productCard = ThemeProductCard(discountPriceColor = null),
-    font = ThemeFont(android = ThemeAndroidFont(assetUrl = ""))
+    font = ThemeFont(android = ThemeAndroidFont(assetUrl = "", sha256 = null))
 )
 
 internal fun sampleMessage(
