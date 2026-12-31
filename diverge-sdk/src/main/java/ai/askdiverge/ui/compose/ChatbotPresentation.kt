@@ -13,8 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import ai.askdiverge.ChatbotAttachments
@@ -98,13 +101,20 @@ internal fun ChatbotPresentation(
     // Saved across a configuration change, so a rating dismiss sent while the chat is recreated
     // still closes it and an open rating prompt stays; a chat the host opens again starts false
     // and drops a dismiss and a prompt left from before.
+    //
+    // Collected only while started, as back is: a popped destination runs on for its exit animation,
+    // and a rating stored during it would pop the destination under it too. A dismiss sent while the
+    // host is stopped waits for it to start.
     var collectsDismiss by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(viewModel) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle) {
         if (!collectsDismiss) {
             viewModel.onNewPresentation()
             collectsDismiss = true
         }
-        viewModel.dismissEvents.collect { currentOnDismiss() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.dismissEvents.collect { currentOnDismiss() }
+        }
     }
     // Livechat polls only while the chat is on screen and the host is started.
     LifecycleStartEffect(viewModel) {
