@@ -5,6 +5,7 @@ import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.DivergeEnvironment
 import androidx.annotation.RestrictTo
 import ai.askdiverge.data.ChatbotRepositoryImpl
+import ai.askdiverge.data.font.FontFileStore
 import ai.askdiverge.data.interceptor.BearerTokenInterceptor
 import ai.askdiverge.data.interceptor.ClientProfile
 import ai.askdiverge.data.interceptor.SdkHeadersInterceptor
@@ -42,7 +43,10 @@ import ai.askdiverge.domain.usecase.SubmitActionUseCase
 import ai.askdiverge.domain.usecase.RateConversationUseCase
 import ai.askdiverge.domain.usecase.SubmitLivechatFeedbackUseCase
 import ai.askdiverge.sdk.BuildConfig
+import ai.askdiverge.ui.compose.theme.font.DashboardFontLoader
+import ai.askdiverge.ui.compose.theme.font.readFontFamily
 import com.squareup.moshi.Moshi
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +105,13 @@ internal class ChatbotDependencies(
         repository = repository,
         scope = scope,
         delayMs = delayMs
+    )
+
+    /** Keeps the font in [directory]. Its client is a plain one: the font's host gets no visitor token. */
+    fun createDashboardFontLoader(directory: () -> File): DashboardFontLoader = DashboardFontLoader(
+        store = FontFileStore(directory = directory, client = OkHttpClient()),
+        read = ::readFontFamily,
+        ioDispatcher = Dispatchers.IO
     )
 }
 

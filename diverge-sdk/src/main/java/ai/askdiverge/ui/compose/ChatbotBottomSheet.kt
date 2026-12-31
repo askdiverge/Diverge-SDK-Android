@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -31,6 +32,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import ai.askdiverge.ChatbotAttachments
 import ai.askdiverge.ChatbotCallbacks
 import ai.askdiverge.ChatbotFeature
+import ai.askdiverge.ChatbotFont
 import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
 import ai.askdiverge.DivergeEnvironment
@@ -42,8 +44,12 @@ import ai.askdiverge.ui.compose.theme.ChatbotTheme
 import ai.askdiverge.ui.compose.theme.screenBackground
 import ai.askdiverge.ui.page.CurrentPageProvider
 import ai.askdiverge.ui.suggestion.SuggestionUiCallbacks
+import java.io.File
 
 private val SHEET_CORNER_RADIUS = 28.dp
+
+/** Under the app's cache directory, which the system may clear at any time. */
+private const val FONT_DIRECTORY = "ai.askdiverge/fonts"
 
 /**
  * The chatbot conversation presented as a modal bottom sheet.
@@ -56,7 +62,8 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * It is also sent each time the chat connects and each time the sheet opens, before the visitor has
  * sent anything, to pick the banners for that page. No page is sent when null.
  * @param fontFamily the font the chat draws in. The host's own is used when null, which needs a
- * Material 3 theme in scope; pass one to set it from a Material 2 or unthemed host.
+ * Material 3 theme in scope; pass one to set it from a Material 2 or unthemed host. It wins over
+ * [font].
  * @param onUrlClick handles links in messages. Links open in the platform handler when null.
  * @param environment which Diverge backend the chat talks to. Defaults to
  * [DivergeEnvironment.PRODUCTION].
@@ -100,6 +107,10 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * cancelled when that send is. Banners keep following [currentPage]. Defaults to null, which sends
  * [currentPage] every time. Pass it by name, not as a trailing lambda, so that a parameter added
  * after it leaves the call unchanged.
+ * @param font which font the chat draws in when [fontFamily] is null. Read once, when the chat's
+ * ViewModel is created: a different value passed while the sheet's ViewModel is alive has no effect.
+ * Defaults to [ChatbotFont.HOST]; pass [ChatbotFont.DASHBOARD] to use the font set for the chatbot in
+ * the Diverge dashboard, which the chat downloads and keeps in the app's cache directory.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,8 +127,11 @@ fun ChatbotBottomSheet(
     onLivechatSessionChange: (LivechatSessionInfo) -> Unit = {},
     sessionMetadata: ChatbotSessionMetadata? = null,
     features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet(),
-    currentPageProvider: (suspend () -> Result<String?>)? = null
+    currentPageProvider: (suspend () -> Result<String?>)? = null,
+    font: ChatbotFont = ChatbotFont.HOST
 ) {
+    val appContext = LocalContext.current.applicationContext
+    val loadsDashboardFont = fontFamily == null && font == ChatbotFont.DASHBOARD
     val viewModel: ChatbotViewModel = viewModel(
         factory = ChatbotViewModel.factory(
             chatbotCallbacks = chatbotCallbacks,
@@ -126,7 +140,8 @@ fun ChatbotBottomSheet(
             attachments = attachments,
             rating = rating,
             sessionMetadata = sessionMetadata,
-            features = features
+            features = features,
+            fontDirectory = { File(appContext.cacheDir, FONT_DIRECTORY) }.takeIf { loadsDashboardFont }
         )
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -178,7 +193,7 @@ fun ChatbotBottomSheet(
 
     ChatbotTheme(
         theme = uiState.theme,
-        fontFamily = fontFamily
+        fontFamily = fontFamily ?: uiState.dashboardFont
     ) {
         ModalBottomSheet(
             // Material3 1.4 asks confirmValueChange before a swipe, scrim tap or back press hides

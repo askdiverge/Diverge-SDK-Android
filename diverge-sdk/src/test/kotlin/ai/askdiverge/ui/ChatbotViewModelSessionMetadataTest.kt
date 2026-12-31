@@ -393,6 +393,7 @@ internal class ChatbotViewModelSessionMetadataTest {
         patchFormValuesUseCase = mockk(relaxed = true),
         submitLivechatFeedbackUseCase = mockk(relaxed = true),
         rateConversationUseCase = mockk(relaxed = true),
-        ratingEnabled = false
+        ratingEnabled = false,
+        dashboardFontLoader = null
     )
 }

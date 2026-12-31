@@ -66,7 +66,9 @@ import ai.askdiverge.ui.model.mapper.toUserMessageItem
 import ai.askdiverge.ui.model.message.part.LivechatNoteKind
 import ai.askdiverge.ui.model.message.part.MessagePartUiModel
 import ai.askdiverge.ui.model.message.part.text.RichTextBlockUiModel
+import ai.askdiverge.ui.compose.theme.font.DashboardFontLoader
 import ai.askdiverge.ui.page.CurrentPageProvider
+import androidx.compose.ui.text.font.FontFamily
 import ai.askdiverge.ui.state.ChatConnectionState
 import ai.askdiverge.ui.state.PendingBotMessageState
 import ai.askdiverge.ui.state.PrivacyExportNotice
@@ -198,7 +200,8 @@ internal class ChatbotViewModelTest {
         offersAttachments: Boolean = true,
         encodeDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
         ratingEnabled: Boolean = true,
-        rateConversationUseCase: RateConversationUseCase = this.rateConversationUseCase
+        rateConversationUseCase: RateConversationUseCase = this.rateConversationUseCase,
+        dashboardFontLoader: DashboardFontLoader? = null
     ): ChatbotViewModel = ChatbotViewModel(
         initializeUseCase = initializeUseCase,
         sendMessageUseCase = sendMessageUseCase,
@@ -233,7 +236,8 @@ internal class ChatbotViewModelTest {
         patchFormValuesUseCase = mockk(relaxed = true),
         submitLivechatFeedbackUseCase = mockk(relaxed = true),
         rateConversationUseCase = rateConversationUseCase,
-        ratingEnabled = ratingEnabled
+        ratingEnabled = ratingEnabled,
+        dashboardFontLoader = dashboardFontLoader
     )
 
     @Test
@@ -1088,6 +1092,40 @@ internal class ChatbotViewModelTest {
 
             coVerify { repository.submitAction(match { it.currentPage == "/checkout" }) }
         }
+    }
+
+    @Test
+    fun `the chat opens before the dashboard's font has loaded and draws in it from then on`() {
+        val answer = CompletableDeferred<FontFamily?>()
+        val loader = mockk<DashboardFontLoader> { coEvery { load(any()) } coAnswers { answer.await() } }
+
+        val viewModel = createViewModel(dashboardFontLoader = loader)
+
+        assertEquals(ChatConnectionState.Ready, viewModel.uiState.value.session.connectionState)
+        assertNull(viewModel.uiState.value.dashboardFont)
+
+        answer.complete(FontFamily.Serif)
+
+        assertEquals(FontFamily.Serif, viewModel.uiState.value.dashboardFont)
+        coVerify(exactly = 1) { loader.load(sampleConfig().theme.font.android) }
+    }
+
+    @Test
+    fun `a reconnect keeps the dashboard's font until the new config's has loaded`() {
+        val second = CompletableDeferred<FontFamily?>()
+        var loads = 0
+        val loader = mockk<DashboardFontLoader> {
+            coEvery { load(any()) } coAnswers { if (loads++ == 0) FontFamily.Serif else second.await() }
+        }
+        val viewModel = createViewModel(dashboardFontLoader = loader)
+
+        viewModel.retry()
+
+        assertEquals(FontFamily.Serif, viewModel.uiState.value.dashboardFont)
+
+        second.complete(null)
+
+        assertNull(viewModel.uiState.value.dashboardFont)
     }
 
     @Test
@@ -2898,7 +2936,8 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = ai.askdiverge.domain.usecase.PatchFormValuesUseCase(repository),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true
+            ratingEnabled = true,
+            dashboardFontLoader = null
         )
 
         viewModel.onLivechatControlClick()
@@ -3816,7 +3855,8 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true
+            ratingEnabled = true,
+            dashboardFontLoader = null
         )
 
         assertFalse(viewModel.canAttach())
@@ -4382,7 +4422,8 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true
+            ratingEnabled = true,
+            dashboardFontLoader = null
         )
         seedPendingPhoto()
         assertEquals(1, viewModel.uiState.value.pendingAttachments.size)
@@ -6165,7 +6206,8 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = submitLivechatFeedbackUseCase,
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true
+            ratingEnabled = true,
+            dashboardFontLoader = null
         )
     }
 
