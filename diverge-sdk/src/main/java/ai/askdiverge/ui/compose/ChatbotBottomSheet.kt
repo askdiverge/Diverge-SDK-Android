@@ -14,6 +14,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import ai.askdiverge.ui.attachment.AttachmentUiCallbacks
 import ai.askdiverge.ui.compose.components.ChatbotContent
 import ai.askdiverge.ui.compose.theme.ChatbotTheme
 import ai.askdiverge.ui.compose.theme.screenBackground
+import ai.askdiverge.ui.page.CurrentPageProvider
 import ai.askdiverge.ui.suggestion.SuggestionUiCallbacks
 
 private val SHEET_CORNER_RADIUS = 28.dp
@@ -50,9 +52,9 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * @param onDismiss called when the sheet has been dismissed (after any conversation-rating prompt).
  * @param modifier applied to the sheet.
  * @param currentPage the page the sheet was opened from. It is sent to the Diverge backend with
- * each message, form submission and livechat handover. It is also sent each time the chat connects
- * and each time the sheet opens, before the visitor has sent anything, to pick the banners for that
- * page. No page is sent when null.
+ * each message, form submission and livechat handover for which [currentPageProvider] names no page.
+ * It is also sent each time the chat connects and each time the sheet opens, before the visitor has
+ * sent anything, to pick the banners for that page. No page is sent when null.
  * @param fontFamily the font the chat draws in. The host's own is used when null, which needs a
  * Material 3 theme in scope; pass one to set it from a Material 2 or unthemed host.
  * @param onUrlClick handles links in messages. Links open in the platform handler when null.
@@ -90,6 +92,14 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * [onLivechatSessionChange] reports [LivechatSessionInfo.Status.INACTIVE] even while the visitor is
  * with an agent elsewhere, and their messages here are then refused until that session closes.
  * Defaults to every [ChatbotFeature], including those a later version adds.
+ * @param currentPageProvider names the page the visitor is on as each message, form submission and
+ * livechat handover is sent, for an app whose page changes while the chat is open. What it returns
+ * is forwarded to the Diverge backend as it is; describe the screen, never the person. When it
+ * returns null or a failure, throws or takes longer than 2 seconds, [currentPage] is sent instead.
+ * Called on the main thread, and again for a later send before an earlier call has returned; it is
+ * cancelled when that send is. Banners keep following [currentPage]. Defaults to null, which sends
+ * [currentPage] every time. Pass it by name, not as a trailing lambda, so that a parameter added
+ * after it leaves the call unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +115,8 @@ fun ChatbotBottomSheet(
     rating: ChatbotRating = ChatbotRating.ENABLED,
     onLivechatSessionChange: (LivechatSessionInfo) -> Unit = {},
     sessionMetadata: ChatbotSessionMetadata? = null,
-    features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet()
+    features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet(),
+    currentPageProvider: (suspend () -> Result<String?>)? = null
 ) {
     val viewModel: ChatbotViewModel = viewModel(
         factory = ChatbotViewModel.factory(
@@ -129,6 +140,16 @@ fun ChatbotBottomSheet(
     )
 
     LaunchedEffect(Unit) { viewModel.onSheetOpened(currentPage) }
+    // Attached while the sheet is composed, so the ViewModel that outlives it asks the latest lambda
+    // and holds on to none of the host's.
+    val latestPageProvider by rememberUpdatedState(currentPageProvider)
+    DisposableEffect(viewModel) {
+        val provider: CurrentPageProvider = {
+            latestPageProvider?.invoke() ?: Result.success(null)
+        }
+        viewModel.onCurrentPageProviderAttached(provider)
+        onDispose { viewModel.onCurrentPageProviderDetached(provider) }
+    }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     // Saved across a configuration change, so a rating dismiss sent while the sheet is recreated
     // still closes it and an open rating prompt stays; a sheet the host opens again starts false

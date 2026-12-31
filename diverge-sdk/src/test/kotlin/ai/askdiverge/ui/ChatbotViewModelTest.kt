@@ -66,6 +66,7 @@ import ai.askdiverge.ui.model.mapper.toUserMessageItem
 import ai.askdiverge.ui.model.message.part.LivechatNoteKind
 import ai.askdiverge.ui.model.message.part.MessagePartUiModel
 import ai.askdiverge.ui.model.message.part.text.RichTextBlockUiModel
+import ai.askdiverge.ui.page.CurrentPageProvider
 import ai.askdiverge.ui.state.ChatConnectionState
 import ai.askdiverge.ui.state.PendingBotMessageState
 import ai.askdiverge.ui.state.PrivacyExportNotice
@@ -932,6 +933,88 @@ internal class ChatbotViewModelTest {
             viewModel.send(message = "hi")
 
             coVerify {
+                sendLivechat(
+                    message = "hi",
+                    images = any(),
+                    currentPage = "/checkout",
+                    clientOperationId = any()
+                )
+            }
+        }
+
+        @Test
+        fun `each message reports the page the host names as it is sent`() {
+            every {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = any())
+            } returns emptyFlow()
+            var page: String? = "/checkout"
+
+            val viewModel = createViewModel(currentPage = "/products")
+            viewModel.onCurrentPageProviderAttached { Result.success(page) }
+            viewModel.send()
+            page = "/confirmation"
+            viewModel.send()
+            page = null
+            viewModel.send()
+
+            verifyOrder {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/checkout")
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/confirmation")
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/products")
+            }
+        }
+
+        @Test
+        fun `once the chat is gone its hook is no longer asked, but a newer one still is`() {
+            every {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = any())
+            } returns emptyFlow()
+            val earlier: CurrentPageProvider = { Result.success("/earlier") }
+            val newer: CurrentPageProvider = { Result.success("/newer") }
+
+            val viewModel = createViewModel(currentPage = "/products")
+            viewModel.onCurrentPageProviderAttached(earlier)
+            viewModel.onCurrentPageProviderAttached(newer)
+            viewModel.onCurrentPageProviderDetached(earlier)
+            viewModel.send()
+            viewModel.onCurrentPageProviderDetached(newer)
+            viewModel.send()
+
+            verifyOrder {
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/newer")
+                sendMessageUseCase(message = "hello", images = any(), currentPage = "/products")
+            }
+        }
+
+        @Test
+        fun `a livechat message and a handover report the page the host names`() = runTest {
+            val sendLivechat = mockk<SendLivechatMessageUseCase>()
+            coEvery {
+                sendLivechat(
+                    message = any(),
+                    images = any(),
+                    currentPage = any(),
+                    clientOperationId = any()
+                )
+            } returns Result.success(livechatMessage(id = "server-1", role = MessageRole.USER))
+            val repository = livechatRepository(
+                livechatSync(status = LivechatState.Status.INACTIVE),
+                livechatSync()
+            )
+            coEvery { repository.requestLivechatHandover(any()) } returns
+                Result.success(LivechatState.Status.ACTIVE)
+            val viewModel = createLivechatViewModel(repository, sendLivechat) {
+                awaitCancellation()
+            }
+            viewModel.onCurrentPageProviderAttached { Result.success("/checkout") }
+
+            viewModel.onAcceptHumanAgent("marker-9")
+            viewModel.send(message = "hi")
+
+            coVerify {
+                repository.requestLivechatHandover(
+                    match { it.clientContext?.currentPageUrl == "/checkout" }
+                )
                 sendLivechat(
                     message = "hi",
                     images = any(),

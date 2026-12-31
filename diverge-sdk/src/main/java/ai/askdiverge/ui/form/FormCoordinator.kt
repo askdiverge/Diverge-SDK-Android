@@ -26,8 +26,8 @@ internal class FormCoordinator(
     private val submitActionUseCase: SubmitActionUseCase,
     private val fetchFormUseCase: FetchFormUseCase,
     private val scope: CoroutineScope,
-    /** The page the chat was last opened from, read at each submit. */
-    private val currentPage: () -> String?,
+    /** The page to report, resolved at each submit. */
+    private val currentPage: suspend () -> String?,
     private val offersAttachments: Boolean,
     private val encodeDispatcher: CoroutineDispatcher,
     private val onSessionExpired: () -> Unit,
@@ -155,10 +155,6 @@ internal class FormCoordinator(
         uiStateHolder.updateForm(partId) { validated }
         if (!isValid) return
 
-        val request = validated.buildRequest(currentPage()) ?: run {
-            uiStateHolder.updateForm(partId) { it.markFailed() }
-            return
-        }
         var began = false
         uiStateHolder.updateForm(partId) { current ->
             current.beginSubmitting()?.also { began = true }
@@ -166,6 +162,10 @@ internal class FormCoordinator(
         if (!began) return
 
         scope.launch(sessionJobs) {
+            val request = validated.buildRequest(currentPage()) ?: run {
+                uiStateHolder.updateForm(partId) { it.markFailed() }
+                return@launch
+            }
             submitActionUseCase(request)
                 .onSuccess { response ->
                     val text = FormSubmissionModel.confirmation(

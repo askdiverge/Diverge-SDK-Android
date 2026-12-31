@@ -127,7 +127,7 @@ internal class FormCoordinatorTest {
             coEvery { repository.submitAction(any()) } returns
                 Result.success(SubmitActionResponse(submissionId = "s1", confirmationText = "Thanks, Ada"))
             val holder = ChatbotUiStateHolder()
-            val sut = makeSUT(holder, currentPage = "checkout")
+            val sut = makeSUT(holder, currentPage = { "checkout" })
             sut.fill(contactForm, "name" to "Ada", "email" to "ada@example.com")
 
             sut.onSubmit("contact")
@@ -413,6 +413,28 @@ internal class FormCoordinatorTest {
     }
 
     @Test
+    fun `the page is resolved at submit, and the form is submitting while it is`() = runTest {
+        coEvery { repository.submitAction(any()) } returns Result.success(
+            SubmitActionResponse(submissionId = "s1", confirmationText = "Thanks")
+        )
+        val page = CompletableDeferred<String>()
+        val holder = ChatbotUiStateHolder()
+        val sut = makeSUT(holder, currentPage = { page.await() })
+        sut.fill(textForm, "email" to "a@b.c")
+
+        sut.onSubmit("p2")
+        sut.onSubmit("p2")
+
+        assertTrue(holder.uiState.value.formModels.getValue("p2").isSubmitting)
+        coVerify(exactly = 0) { repository.submitAction(any()) }
+
+        page.complete("/checkout")
+
+        coVerify(exactly = 1) { repository.submitAction(match { it.currentPage == "/checkout" }) }
+        assertTrue(holder.uiState.value.formModels.getValue("p2").isSubmitted)
+    }
+
+    @Test
     fun `a failed submit does not report a submission`() = runTest {
         coEvery { repository.submitAction(any()) } returns Result.failure(IllegalStateException("net"))
         var submitted = 0
@@ -448,7 +470,7 @@ internal class FormCoordinatorTest {
 
     private fun TestScope.makeSUT(
         holder: ChatbotUiStateHolder,
-        currentPage: String? = null,
+        currentPage: suspend () -> String? = { null },
         onSubmitted: () -> Unit = {}
     ): FormCoordinator {
         val dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler)
@@ -457,7 +479,7 @@ internal class FormCoordinatorTest {
             submitActionUseCase = SubmitActionUseCase(repository),
             fetchFormUseCase = FetchFormUseCase(repository),
             scope = CoroutineScope(dispatcher),
-            currentPage = { currentPage },
+            currentPage = currentPage,
             offersAttachments = true,
             encodeDispatcher = dispatcher,
             onSessionExpired = { sessionExpiredCount += 1 },

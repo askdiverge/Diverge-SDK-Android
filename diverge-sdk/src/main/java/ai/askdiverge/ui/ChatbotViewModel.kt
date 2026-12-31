@@ -79,6 +79,8 @@ import ai.askdiverge.ui.model.mapper.outgoingUserBubbles
 import ai.askdiverge.ui.model.mapper.toLivechatSessionInfo
 import ai.askdiverge.ui.model.message.MessageRoleUiModel
 import kotlinx.coroutines.withContext
+import ai.askdiverge.ui.page.CurrentPageProvider
+import ai.askdiverge.ui.page.resolveCurrentPage
 import ai.askdiverge.ui.rating.ConversationRatingCoordinator
 import ai.askdiverge.ui.state.ChatConnectionState
 import ai.askdiverge.ui.state.ChatbotUiState
@@ -201,7 +203,7 @@ internal class ChatbotViewModel(
         submitActionUseCase = submitActionUseCase,
         fetchFormUseCase = fetchFormUseCase,
         scope = viewModelScope,
-        currentPage = { currentPage },
+        currentPage = ::pageAtSend,
         offersAttachments = offersAttachments,
         encodeDispatcher = encodeDispatcher,
         onSessionExpired = ::expireLivechat,
@@ -285,6 +287,9 @@ internal class ChatbotViewModel(
             }
         }
         .cachedIn(viewModelScope)
+
+    // Asks the host for the page through the presentation that is composed; null while none is.
+    private var currentPageProvider: CurrentPageProvider? = null
 
     private var initJob: Job? = null
     private var sendJob: Job? = null
@@ -390,6 +395,19 @@ internal class ChatbotViewModel(
             is ChatConnectionState.Restarting -> Unit
         }
     }
+
+    /** A presentation of the chat offers [provider] to name the page of each send. */
+    internal fun onCurrentPageProviderAttached(provider: CurrentPageProvider) {
+        currentPageProvider = provider
+    }
+
+    /** The presentation that attached [provider] is gone; one attached since then stays. */
+    internal fun onCurrentPageProviderDetached(provider: CurrentPageProvider) {
+        if (currentPageProvider === provider) currentPageProvider = null
+    }
+
+    private suspend fun pageAtSend(): String? =
+        resolveCurrentPage(provider = currentPageProvider, openedFrom = currentPage)
 
     internal fun onInputChanged(text: String) {
         uiStateHolder.onInputChanged(text)
@@ -961,7 +979,7 @@ internal class ChatbotViewModel(
                 sendMessageUseCase(
                     message = inputMessage,
                     images = images,
-                    currentPage = currentPage
+                    currentPage = pageAtSend()
                 )
                     // Emits to handle event and stops collecting once the event is either 'StreamDoneEvent' or 'StreamErrorEvent'.
                     // We want to emit the StreamDoneEvent and StreamErrorEvent to handle the events and then stop collecting.
@@ -1021,11 +1039,13 @@ internal class ChatbotViewModel(
                 uiStateHolder.onSendStarted(bubbles, clearComposer = fromComposer)
                 // Livechat has no streaming reply bubble; clear the awaiting state immediately.
                 uiStateHolder.onReplyFinished()
+                // Before the wait, so the message carries the page the visitor sent it from.
+                val page = pageAtSend()
                 previous?.join()
                 val stored = sendLivechatMessageUseCase(
                     message = inputMessage,
                     images = images,
-                    currentPage = currentPage,
+                    currentPage = page,
                     clientOperationId = operationId
                 ).getOrThrow()
                 // The server answers a resend with the message it stored the first time. When that
@@ -1323,7 +1343,7 @@ internal class ChatbotViewModel(
             livechatSession.handover(
                 source = source,
                 partId = partId,
-                clientContext = LivechatClientContext.native(page = currentPage)
+                clientContext = LivechatClientContext.native(page = pageAtSend())
             )
         } catch (_: LivechatRequestException.Conflict) {
             uiStateHolder.onLivechatOfflineNotice()
