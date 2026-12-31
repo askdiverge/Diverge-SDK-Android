@@ -107,9 +107,9 @@ internal class ChatbotDependencies(
         delayMs = delayMs
     )
 
-    /** Keeps the font in [directory]. Its client is a plain one: the font's host gets no visitor token. */
+    /** Keeps the font in [directory]. */
     fun createDashboardFontLoader(directory: () -> File): DashboardFontLoader = DashboardFontLoader(
-        files = FontFileStore(directory = directory, client = OkHttpClient()),
+        files = FontFileStore(directory = directory, client = buildFontOkHttpClient()),
         read = ::readFontFamily,
         ioDispatcher = Dispatchers.IO
     )
@@ -229,3 +229,6 @@ internal fun buildOkHttpClient(
         unit = TimeUnit.MINUTES
     )
     .build()
+
+/** The client for font downloads. The font's host gets no visitor token and no SDK header. */
+internal fun buildFontOkHttpClient(): OkHttpClient = OkHttpClient()
