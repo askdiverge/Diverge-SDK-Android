@@ -5,6 +5,7 @@
     <string name="chat_history_load_error">Impossible de charger les messages plus anciens. Essayez d\'actualiser à nouveau</string>
     <string name="chat_history_load_error_retry">Essayer à nouveau</string>
     <string name="chat_scroll_to_newest">Défiler vers le bas</string>
+    <string name="chat_navigate_back_content_description">Retour</string>
     <string name="chat_reset_conversation_content_description">Réinitialiser la discussion</string>
     <string name="chat_send_message_content_description">Envoyer le message</string>
     <string name="chat_reset_conversation_error">Impossible de réinitialiser la discussion</string>
