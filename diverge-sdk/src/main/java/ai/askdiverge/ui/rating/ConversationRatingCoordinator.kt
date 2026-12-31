@@ -7,7 +7,10 @@ import ai.askdiverge.ui.livechat.LivechatRatingModel
 import ai.askdiverge.ui.state.ChatConnectionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Offers a conversation rating when the visitor dismisses the sheet after sending a message, and
@@ -72,7 +75,13 @@ internal class ConversationRatingCoordinator(
         val submitting = prompt.beginSubmitting(score = score, feedback = feedback) ?: return
         submitJob?.cancel()
         submitJob = scope.launch {
-            val result = rateConversationUseCase(rating = score, feedback = feedback)
+            // The visitor can leave the chat while the rating is on its way, which ends [scope] when
+            // the host drops the chat; the rating still arrives. Its result is of no use then, nor
+            // after [clear].
+            val result = withContext(NonCancellable) {
+                rateConversationUseCase(rating = score, feedback = feedback)
+            }
+            ensureActive()
             // The visitor left the prompt while the rating was on its way, and the host was told
             // to dismiss then.
             val isPromptOpen = uiStateHolder.uiState.value.conversationRating != null
