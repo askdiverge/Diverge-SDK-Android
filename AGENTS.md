@@ -12,7 +12,7 @@ Assume every line you write is read by a senior Android engineer who did not ask
   `:sample`.
 - The public surface is deliberately small: `ChatbotBottomSheet`, `ChatbotCallbacks`,
   `ChatbotLogger`, `ChatbotException`, `DivergeEnvironment`, `ChatbotAttachments`, `ChatbotRating`,
-  `LivechatSessionInfo`, `ChatbotSessionMetadata`. Everything else is `internal`.
+  `ChatbotFont`, `LivechatSessionInfo`, `ChatbotSessionMetadata`. Everything else is `internal`.
 - The SDK talks only to Diverge-operated backends. Hosts choose a `DivergeEnvironment`
   (`PRODUCTION` by default, `DEVELOPMENT`); the SDK owns the URLs. Never expose a raw base URL, host
   string or endpoint path publicly, and never add a way to point the SDK at an arbitrary server.
