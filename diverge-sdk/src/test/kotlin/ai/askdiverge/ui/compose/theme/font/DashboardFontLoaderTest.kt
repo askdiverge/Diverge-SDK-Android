@@ -13,9 +13,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
@@ -65,6 +71,33 @@ internal class DashboardFontLoaderTest {
         coEvery { files.fetch(any(), any()) } throws IOException("offline")
 
         assertNull(makeSUT(read = { FontFamily.Serif }).load(font))
+    }
+
+    @Test
+    fun `two chats loading a font take turns`() = runTest {
+        val downloaded = CompletableDeferred<File>()
+        coEvery { files.fetch(any(), any()) } coAnswers { downloaded.await() }
+        val first = async { makeSUT(read = { FontFamily.Serif }).load(font) }
+        val second = async { makeSUT(read = { FontFamily.Serif }).load(font) }
+        runCurrent()
+        coVerify(exactly = 1) { files.fetch(any(), any()) }
+
+        downloaded.complete(File(directory, "hash"))
+
+        assertEquals(FontFamily.Serif, first.await())
+        assertEquals(FontFamily.Serif, second.await())
+        coVerify(exactly = 2) { files.fetch(any(), any()) }
+    }
+
+    @Test
+    fun `a chat closed while its font loads lets the next one load`() = runTest {
+        coEvery { files.fetch(any(), any()) } coAnswers { awaitCancellation() }
+        val closed = launch { makeSUT(read = { FontFamily.Serif }).load(font) }
+        runCurrent()
+        closed.cancelAndJoin()
+        storedFile()
+
+        assertEquals(FontFamily.Serif, makeSUT(read = { FontFamily.Serif }).load(font))
     }
 
     @Test

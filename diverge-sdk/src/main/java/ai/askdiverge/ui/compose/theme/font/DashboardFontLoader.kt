@@ -7,6 +7,8 @@ import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -30,7 +32,9 @@ internal class DashboardFontLoader(
         // Without a hash there is no slot to keep the font in.
         val sha256 = font.sha256 ?: return@withContext null
         try {
-            readOrDiscard(files.fetch(assetUrl = font.assetUrl, sha256 = sha256))
+            oneAtATime.withLock {
+                readOrDiscard(files.fetch(assetUrl = font.assetUrl, sha256 = sha256))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (error: Exception) {
@@ -46,5 +50,11 @@ internal class DashboardFontLoader(
     } catch (error: Exception) {
         file.delete()
         throw error
+    }
+
+    private companion object {
+        // Every chat of the app keeps its font in the same place and clears out what it finds there, so
+        // loads take turns: none deletes the file another is still writing or reading.
+        val oneAtATime = Mutex()
     }
 }
