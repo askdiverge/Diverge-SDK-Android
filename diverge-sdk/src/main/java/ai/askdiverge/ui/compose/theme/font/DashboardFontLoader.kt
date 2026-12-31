@@ -1,12 +1,12 @@
 package ai.askdiverge.ui.compose.theme.font
 
 import androidx.compose.ui.text.font.FontFamily
-import ai.askdiverge.data.font.FontFileStore
-import ai.askdiverge.data.runCatchingCancellable
+import ai.askdiverge.domain.font.FontFiles
 import ai.askdiverge.domain.logging.ChatbotLogger
 import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  * @param ioDispatcher where the download and all file access run.
  */
 internal class DashboardFontLoader(
-    private val store: FontFileStore,
+    private val files: FontFiles,
     private val read: (File) -> FontFamily?,
     private val ioDispatcher: CoroutineDispatcher
 ) {
@@ -26,9 +26,14 @@ internal class DashboardFontLoader(
     suspend fun load(font: ThemeAndroidFont): FontFamily? = withContext(ioDispatcher) {
         // Without a hash there is no slot to keep the font in.
         val sha256 = font.sha256 ?: return@withContext null
-        runCatchingCancellable {
-            readOrDiscard(store.fetch(assetUrl = font.assetUrl, sha256 = sha256))
-        }.onFailure(ChatbotLogger::logError).getOrNull()
+        try {
+            readOrDiscard(files.fetch(assetUrl = font.assetUrl, sha256 = sha256))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (error: Exception) {
+            ChatbotLogger.logError(error)
+            null
+        }
     }
 
     // An unusable file is dropped, so the next chat downloads it again instead of failing on it

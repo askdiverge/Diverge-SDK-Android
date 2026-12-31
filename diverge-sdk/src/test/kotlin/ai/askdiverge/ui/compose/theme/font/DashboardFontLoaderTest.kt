@@ -1,7 +1,7 @@
 package ai.askdiverge.ui.compose.theme.font
 
 import androidx.compose.ui.text.font.FontFamily
-import ai.askdiverge.data.font.FontFileStore
+import ai.askdiverge.domain.font.FontFiles
 import ai.askdiverge.domain.model.config.theme.font.ThemeAndroidFont
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -27,7 +27,7 @@ internal class DashboardFontLoaderTest {
     @TempDir
     lateinit var directory: File
 
-    private val store = mockk<FontFileStore>()
+    private val files = mockk<FontFiles>()
     private val font = ThemeAndroidFont(assetUrl = "https://cdn.example.com/inter.ttc", sha256 = "hash")
 
     @Test
@@ -55,7 +55,7 @@ internal class DashboardFontLoaderTest {
 
     @Test
     fun `a font that cannot be downloaded gives none`() = runTest {
-        coEvery { store.fetch(any(), any()) } throws IOException("offline")
+        coEvery { files.fetch(any(), any()) } throws IOException("offline")
 
         assertNull(makeSUT(read = { FontFamily.Serif }).load(font))
     }
@@ -64,16 +64,16 @@ internal class DashboardFontLoaderTest {
     fun `a font without a hash is not requested`() = runTest {
         assertNull(makeSUT(read = { FontFamily.Serif }).load(font.copy(sha256 = null)))
 
-        coVerify(exactly = 0) { store.fetch(any(), any()) }
+        coVerify(exactly = 0) { files.fetch(any(), any()) }
     }
 
     private fun storedFile(): File = File(directory, "hash").also {
         it.writeText("font")
-        coEvery { store.fetch(assetUrl = font.assetUrl, sha256 = "hash") } returns it
+        coEvery { files.fetch(assetUrl = font.assetUrl, sha256 = "hash") } returns it
     }
 
     private fun TestScope.makeSUT(read: (File) -> FontFamily?) = DashboardFontLoader(
-        store = store,
+        files = files,
         read = read,
         ioDispatcher = UnconfinedTestDispatcher(testScheduler)
     )

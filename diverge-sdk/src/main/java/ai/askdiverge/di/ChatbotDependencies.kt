@@ -109,7 +109,7 @@ internal class ChatbotDependencies(
 
     /** Keeps the font in [directory]. Its client is a plain one: the font's host gets no visitor token. */
     fun createDashboardFontLoader(directory: () -> File): DashboardFontLoader = DashboardFontLoader(
-        store = FontFileStore(directory = directory, client = OkHttpClient()),
+        files = FontFileStore(directory = directory, client = OkHttpClient()),
         read = ::readFontFamily,
         ioDispatcher = Dispatchers.IO
     )

@@ -1,5 +1,6 @@
 package ai.askdiverge.data.font
 
+import ai.askdiverge.domain.font.FontFiles
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.runInterruptible
@@ -19,13 +20,13 @@ private val SHA_256 = Regex("[0-9a-f]{64}")
 internal class FontFileStore(
     private val directory: () -> File,
     private val client: OkHttpClient
-) {
+) : FontFiles {
 
     /**
      * The font named [sha256], downloaded from [assetUrl] unless it is already here. Blocks its
      * thread; cancelling the caller interrupts the download. Throws when it cannot be had.
      */
-    suspend fun fetch(
+    override suspend fun fetch(
         assetUrl: String,
         sha256: String
     ): File {
