@@ -35,6 +35,12 @@
   the queue or ending the chat with the agent, with the same dialog as the livechat control, and
   nothing happens when they decline. Outside a session it resets at once, as before
 
+### Fixed
+
+- A livechat message still waiting behind an earlier one goes back to the composer when Reset
+  conversation or Delete my data fails, unless the visitor has typed something else. It was lost
+- Delete my data can no longer be confirmed while a conversation reset is under way
+
 ## [1.1.1] - 2026-11-27
 
 Session metadata for the visitor's chat session, and a fix for Delete my data. A call that passes
