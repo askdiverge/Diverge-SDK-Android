@@ -212,7 +212,7 @@ fun ChatbotBottomSheet(
                 onExportChatData = viewModel::exportMyData,
                 onExportRequested = viewModel::onExportRequested,
                 onExportUnavailable = viewModel::onExportUnavailable,
-                onResetConversation = viewModel::resetConversation,
+                onResetConversation = viewModel::onResetClick,
                 onFormEnsure = viewModel::onFormEnsure,
                 onFormValueChange = viewModel::onFormValueChanged,
                 onFormSubmit = viewModel::onFormSubmit,

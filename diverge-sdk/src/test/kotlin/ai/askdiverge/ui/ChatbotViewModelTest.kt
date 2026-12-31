@@ -74,6 +74,7 @@ import ai.askdiverge.ui.state.SnackbarState
 import ai.askdiverge.ui.state.SnackbarType
 import ai.askdiverge.ui.streaming.DefaultPartBuilderFactory
 import ai.askdiverge.ui.streaming.StreamingMessageBuilder
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -3107,6 +3108,108 @@ internal class ChatbotViewModelTest {
         coVerify(exactly = 1) { repository.closeLivechat(LivechatCloseReason.RESET) }
         assertEquals(LivechatState.Status.INACTIVE, viewModel.uiState.value.livechat.status)
         assertTrue(viewModel.uiState.value.conversation.isEmpty())
+    }
+
+    @Test
+    fun `reset during a livechat session asks first and resets once confirmed`() = runTest {
+        listOf(LivechatState.Status.WAITING, LivechatState.Status.ACTIVE).forEach { status ->
+            clearMocks(renewTokenUseCase)
+            val repository = livechatRepository(livechatSync(status = status))
+            coEvery { repository.closeLivechat(any()) } returns Result.success(Unit)
+            coEvery { renewTokenUseCase(any()) } coAnswers {
+                firstArg<suspend () -> Unit>().invoke()
+                Result.success(Unit)
+            }
+            val viewModel =
+                createLivechatViewModel(repository, mockk(relaxed = true)) { awaitCancellation() }
+
+            viewModel.onResetClick()
+
+            assertEquals(status, viewModel.uiState.value.livechat.leaveAskedStatus)
+            coVerify(exactly = 0) { renewTokenUseCase(any()) }
+
+            viewModel.onConfirmLeaveLivechat()
+
+            coVerify(exactly = 1) { renewTokenUseCase(any()) }
+            coVerify(exactly = 1) { repository.closeLivechat(LivechatCloseReason.RESET) }
+            coVerify(exactly = 0) { repository.closeLivechat(LivechatCloseReason.ENDED_BY_VISITOR) }
+            assertNull(viewModel.uiState.value.livechat.leaveAskedStatus)
+        }
+    }
+
+    @Test
+    fun `declining to reset during a livechat session changes nothing`() = runTest {
+        val repository = livechatRepository(livechatSync())
+        val viewModel = createLivechatViewModel(repository, mockk(relaxed = true)) { awaitCancellation() }
+        val before = viewModel.uiState.value
+
+        viewModel.onResetClick()
+        viewModel.onDismissLeaveLivechat()
+
+        val after = viewModel.uiState.value
+        assertNull(after.livechat.leaveAskedStatus)
+        assertEquals(before.conversation, after.conversation)
+        assertEquals(LivechatState.Status.ACTIVE, after.livechat.status)
+        coVerify(exactly = 0) { renewTokenUseCase(any()) }
+        coVerify(exactly = 0) { repository.closeLivechat(any()) }
+    }
+
+    @Test
+    fun `ending the chat after declining to reset ends it without a reset`() = runTest {
+        val repository = livechatRepository(livechatSync(), livechatSync(status = LivechatState.Status.CLOSED))
+        coEvery { repository.closeLivechat(any()) } returns Result.success(Unit)
+        val viewModel = createLivechatViewModel(repository, mockk(relaxed = true)) { awaitCancellation() }
+
+        viewModel.onResetClick()
+        viewModel.onDismissLeaveLivechat()
+        viewModel.onLivechatControlClick()
+        viewModel.onConfirmLeaveLivechat()
+
+        coVerify(exactly = 1) { repository.closeLivechat(LivechatCloseReason.ENDED_BY_VISITOR) }
+        coVerify(exactly = 0) { renewTokenUseCase(any()) }
+    }
+
+    @Test
+    fun `a session that changes while reset is asking closes the question and a late confirm does nothing`() =
+        runTest {
+            listOf(
+                LivechatState.Status.WAITING to LivechatState.Status.ACTIVE,
+                LivechatState.Status.ACTIVE to LivechatState.Status.CLOSED
+            ).forEach { (asked, changed) ->
+                val tick = Channel<Unit>()
+                val repository =
+                    livechatRepository(livechatSync(status = asked), livechatSync(status = changed))
+                val viewModel =
+                    createLivechatViewModel(repository, mockk(relaxed = true)) { tick.receive() }
+
+                viewModel.onResetClick()
+                assertEquals(asked, viewModel.uiState.value.livechat.leaveAskedStatus)
+                tick.send(Unit)
+
+                assertEquals(changed, viewModel.uiState.value.livechat.status)
+                assertNull(viewModel.uiState.value.livechat.leaveAskedStatus)
+                viewModel.onConfirmLeaveLivechat()
+
+                coVerify(exactly = 0) { renewTokenUseCase(any()) }
+                coVerify(exactly = 0) { repository.closeLivechat(any()) }
+            }
+        }
+
+    @Test
+    fun `reset outside a livechat session does not ask`() = runTest {
+        listOf(LivechatState.Status.INACTIVE, LivechatState.Status.CLOSED).forEach { status ->
+            clearMocks(renewTokenUseCase)
+            coEvery { renewTokenUseCase(any()) } returns Result.success(Unit)
+            val viewModel = createLivechatViewModel(
+                livechatRepository(livechatSync(status = status)),
+                mockk(relaxed = true)
+            ) { awaitCancellation() }
+
+            viewModel.onResetClick()
+
+            assertNull(viewModel.uiState.value.livechat.leaveAskedStatus)
+            coVerify(exactly = 1) { renewTokenUseCase(any()) }
+        }
     }
 
     @Test
