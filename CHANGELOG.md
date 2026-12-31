@@ -25,6 +25,9 @@
   you pass wins over both. The SDK downloads the dashboard's font once, without the visitor token,
   and keeps one font under your app's cache directory. The chat opens in your font and switches when
   the dashboard's is ready, and stays in yours when that one cannot be loaded
+- `ChatbotScreen` shows the chat without a sheet, for a full screen or a navigation destination. It
+  takes the parameters of `ChatbotBottomSheet` and behaves the same, with a back control in its top
+  bar: the control and the system back both offer the conversation rating before `onDismiss` runs
 
 ### Changed
 
@@ -37,6 +40,9 @@
   forgets the stored token whose `sub` is the `visitor.id` of a `visitor.data.deleted` event once
   its signature checks out. A `fetchToken()` that resets on every call starts a new conversation
   each time the chat starts, and the visitor never sees their earlier messages
+- `createNewToken()` and `deleteChatData()` are no longer cancelled when the chat is closed for good
+  while they run, such as with its activity. They run to their end, so a token your backend has
+  exchanged is stored and one whose visitor it has deleted is forgotten
 - Reset conversation now asks before it ends an open livechat session: the visitor confirms leaving
   the queue or ending the chat with the agent, with the same dialog as the livechat control, and
   nothing happens when they decline. Outside a session it resets at once, as before

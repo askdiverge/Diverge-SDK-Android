@@ -6,7 +6,7 @@ Reference: https://developer.android.com/guide/topics/ui/accessibility/testing
 
 ## Scope
 
-The chat the SDK owns: `ChatbotBottomSheet` and everything inside it — header controls, the
+The chat the SDK owns: `ChatbotBottomSheet`, `ChatbotScreen` and everything inside them — header controls, the
 conversation (assistant, visitor and agent bubbles, product and suggestion cards, forms, livechat
 notes), the composer and its photo strip, the jump-to-newest control, Privacy & Data, the close
 rating and the livechat rating (CSAT). Host screens, including the `sample`'s token screen, are

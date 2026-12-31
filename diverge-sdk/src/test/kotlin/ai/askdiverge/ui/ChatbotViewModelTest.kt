@@ -18,6 +18,7 @@ import ai.askdiverge.domain.model.message.incoming.Message
 import ai.askdiverge.domain.model.message.incoming.MessageRole
 import ai.askdiverge.domain.model.message.incoming.part.MessageFile
 import ai.askdiverge.domain.model.message.incoming.part.RequestImageUpload
+import androidx.lifecycle.ViewModelStore
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -1468,6 +1469,47 @@ internal class ChatbotViewModelTest {
             expected = ChatConnectionState.Ready,
             actual = viewModel.uiState.value.session.connectionState
         )
+    }
+
+    @Test
+    fun `a reset under way when the visitor leaves the chat for good still finishes the token exchange`() {
+        val token = CompletableDeferred<Unit>()
+        var isExchanged = false
+        coEvery { renewTokenUseCase(any()) } coAnswers {
+            token.await()
+            isExchanged = true
+            Result.success(Unit)
+        }
+        val viewModel = createViewModel()
+        viewModel.resetConversation()
+        val stateWhenLeft = viewModel.uiState.value
+
+        ViewModelStore().apply { put("chat", viewModel) }.clear()
+        token.complete(Unit)
+
+        assertTrue(isExchanged)
+        assertEquals(stateWhenLeft, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a delete under way when the visitor leaves the chat for good still finishes on the host`() {
+        val backend = CompletableDeferred<Unit>()
+        var isTokenForgotten = false
+        coEvery { deleteChatDataUseCase() } coAnswers {
+            backend.await()
+            isTokenForgotten = true
+            Result.success(Unit)
+        }
+        val viewModel = createViewModel()
+        viewModel.deleteChatData()
+        val stateWhenLeft = viewModel.uiState.value
+
+        ViewModelStore().apply { put("chat", viewModel) }.clear()
+        backend.complete(Unit)
+
+        assertTrue(isTokenForgotten)
+        assertEquals(stateWhenLeft, viewModel.uiState.value)
+        coVerify(exactly = 0) { startSessionUseCase() }
     }
 
     @Test
@@ -5455,6 +5497,29 @@ internal class ChatbotViewModelTest {
             assertNull(viewModel.uiState.value.conversationRating)
             withTimeout(1_000) { viewModel.dismissEvents.first() }
             assertTrue(viewModel.onSheetDismissRequested())
+        }
+
+        @Test
+        fun `a rating on its way when the visitor leaves the chat for good still arrives`() = runTest {
+            val answer = CompletableDeferred<Unit>()
+            var isStored = false
+            coEvery { rateConversationUseCase(any(), any()) } coAnswers {
+                answer.await()
+                isStored = true
+                Result.success(Unit)
+            }
+            val viewModel = createViewModel()
+            sendAssistantMessage(viewModel)
+            viewModel.onSheetDismissRequested()
+            viewModel.onConversationRatingScore(5)
+            viewModel.onConversationRatingSkip()
+            withTimeout(1_000) { viewModel.dismissEvents.first() }
+
+            ViewModelStore().apply { put("chat", viewModel) }.clear()
+            answer.complete(Unit)
+
+            assertTrue(isStored)
+            assertNull(withTimeoutOrNull(1_000) { viewModel.dismissEvents.first() })
         }
 
         @Test

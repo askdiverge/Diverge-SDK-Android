@@ -5,6 +5,7 @@
     <string name="chat_history_load_error">Vanemaid sõnumeid ei õnnestunud laadida. Proovi uuesti värskendada</string>
     <string name="chat_history_load_error_retry">Proovi uuesti</string>
     <string name="chat_scroll_to_newest">Keri alla</string>
+    <string name="chat_navigate_back_content_description">Tagasi</string>
     <string name="chat_reset_conversation_content_description">Lähtesta vestlus</string>
     <string name="chat_send_message_content_description">Saada sõnum</string>
     <string name="chat_reset_conversation_error">Vestlust ei õnnestunud lähtestada</string>
