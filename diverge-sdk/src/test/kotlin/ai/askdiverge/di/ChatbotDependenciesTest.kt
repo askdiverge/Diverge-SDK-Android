@@ -1,5 +1,6 @@
 package ai.askdiverge.di
 
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.DivergeEnvironment
 import ai.askdiverge.data.interceptor.SdkHeadersInterceptor
 import ai.askdiverge.data.local.datasource.TokenLocalDataSourceImpl
@@ -94,6 +95,48 @@ internal class ChatbotDependenciesTest {
     }
 
     @Nested
+    @DisplayName("The profiles requested follow the host's features")
+    inner class HostFeatures {
+
+        @Test
+        fun `contact forms and livechat go as customer service together and alone as their own value`() =
+            runTest {
+                val products = ChatbotFeature.PRODUCT_RECOMMENDATIONS
+                val forms = ChatbotFeature.CONTACT_FORMS
+                val livechat = ChatbotFeature.LIVECHAT
+
+                assertProfileHeader("product-recommendation, customer-service", setOf(livechat, forms, products))
+                assertProfileHeader("product-recommendation, contact-forms", setOf(products, forms))
+                assertProfileHeader("product-recommendation, livechat", setOf(products, livechat))
+                assertProfileHeader("product-recommendation", setOf(products))
+                assertProfileHeader("customer-service", setOf(forms, livechat))
+                assertProfileHeader("contact-forms", setOf(forms))
+                assertProfileHeader("livechat", setOf(livechat))
+            }
+
+        @Test
+        fun `a chat with no features still sends the header, empty`() = runTest {
+            assertProfileHeader("", emptySet())
+        }
+
+        private suspend fun assertProfileHeader(expected: String, features: Set<ChatbotFeature>) {
+            val (sut, recorder) = makeSUT(
+                environment = DivergeEnvironment.PRODUCTION,
+                body = historyBody,
+                contentType = "application/json",
+                features = features
+            )
+
+            sut.getMessageHistory(cursor = null, pageSize = 10)
+
+            assertEquals(
+                expected = expected,
+                actual = recorder.requests.single().header(SdkHeadersInterceptor.CLIENT_PROFILE_HEADER)
+            )
+        }
+    }
+
+    @Nested
     @DisplayName("API environment")
     inner class Environment {
 
@@ -173,7 +216,8 @@ internal class ChatbotDependenciesTest {
     private fun makeSUT(
         environment: DivergeEnvironment,
         body: String,
-        contentType: String
+        contentType: String,
+        features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet()
     ): Pair<ChatbotRemoteDataSource, RecordingInterceptor> {
         val recorder = RecordingInterceptor(
             body = body,
@@ -182,7 +226,7 @@ internal class ChatbotDependenciesTest {
         val okHttp = buildOkHttpClient(
             tokenLocalDataSource = TokenLocalDataSourceImpl().apply { setToken("token-1") },
             sdkVersion = "9.8.7",
-            clientProfiles = REQUESTED_CLIENT_PROFILES
+            clientProfiles = clientProfiles(features)
         ).newBuilder()
             .addInterceptor(recorder)
             .build()

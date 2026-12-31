@@ -1,6 +1,7 @@
 package ai.askdiverge.di
 
 import ai.askdiverge.ChatbotCallbacks
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.DivergeEnvironment
 import androidx.annotation.RestrictTo
 import ai.askdiverge.data.ChatbotRepositoryImpl
@@ -62,11 +63,12 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 internal class ChatbotDependencies(
     chatbotCallbacks: ChatbotCallbacks,
-    environment: DivergeEnvironment
+    environment: DivergeEnvironment,
+    features: Set<ChatbotFeature>
 ) {
 
     private val repository: ChatbotRepository =
-        createRepository(chatbotCallbacks, environment)
+        createRepository(chatbotCallbacks, environment, features)
     val initializeUseCase: InitializeUseCase = InitializeUseCase(repository)
     val startSessionUseCase: StartSessionUseCase = StartSessionUseCase(repository)
     val invalidateSessionUseCase: InvalidateSessionUseCase = InvalidateSessionUseCase(repository)
@@ -104,7 +106,8 @@ internal class ChatbotDependencies(
 
 private fun createRepository(
     chatbotCallbacks: ChatbotCallbacks,
-    environment: DivergeEnvironment
+    environment: DivergeEnvironment,
+    features: Set<ChatbotFeature>
 ): ChatbotRepository {
     val tokenLocalDataSource = TokenLocalDataSourceImpl()
 
@@ -116,7 +119,7 @@ private fun createRepository(
             okHttp = buildOkHttpClient(
                 tokenLocalDataSource = tokenLocalDataSource,
                 sdkVersion = BuildConfig.SDK_VERSION,
-                clientProfiles = REQUESTED_CLIENT_PROFILES
+                clientProfiles = clientProfiles(features)
             )
         ),
         environment = environment
@@ -124,13 +127,26 @@ private fun createRepository(
 }
 
 /**
- * Every feature this build requests on `X-Diverge-Client-Profile`, on every authenticated call in
- * every environment. The backend grants a subset and registers the tools for what it grants.
+ * The client profiles a chat requests on `X-Diverge-Client-Profile`, on every authenticated call in
+ * every environment: one for each of the host's [features], with contact forms and livechat
+ * together sent as customer service. The backend grants a subset and registers the tools for what
+ * it grants. The profiles follow [features] alone; with attachments disabled the chat drops photo
+ * requests itself.
  */
-internal val REQUESTED_CLIENT_PROFILES: List<ClientProfile> = listOf(
-    ClientProfile.PRODUCT_RECOMMENDATION,
-    ClientProfile.CUSTOMER_SERVICE
-)
+internal fun clientProfiles(features: Set<ChatbotFeature>): List<ClientProfile> {
+    val contactForms = ChatbotFeature.CONTACT_FORMS in features
+    val livechat = ChatbotFeature.LIVECHAT in features
+    return listOfNotNull(
+        ClientProfile.PRODUCT_RECOMMENDATION
+            .takeIf { ChatbotFeature.PRODUCT_RECOMMENDATIONS in features },
+        when {
+            contactForms && livechat -> ClientProfile.CUSTOMER_SERVICE
+            contactForms -> ClientProfile.CONTACT_FORMS
+            livechat -> ClientProfile.LIVECHAT
+            else -> null
+        }
+    )
+}
 
 /**
  * The Chatbot API of [environment], every call sent through [okHttp]. The client is passed in, not
@@ -180,7 +196,7 @@ private fun buildSseAdapter(moshi: Moshi) = StreamEventAdapter(moshi)
  * and identifies the SDK release and the features it requests (see [SdkHeadersInterceptor]).
  *
  * @param sdkVersion SemVer of the SDK release, from `VERSION`.
- * @param clientProfiles every feature this build requests.
+ * @param clientProfiles every feature this chat requests.
  */
 internal fun buildOkHttpClient(
     tokenLocalDataSource: TokenLocalDataSource,

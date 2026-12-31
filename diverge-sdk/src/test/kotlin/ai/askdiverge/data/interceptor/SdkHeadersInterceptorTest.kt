@@ -72,6 +72,8 @@ internal class SdkHeadersInterceptorTest {
         assertEquals(expected = "X-Diverge-Client-Profile", actual = SdkHeadersInterceptor.CLIENT_PROFILE_HEADER)
         assertEquals(expected = "product-recommendation", actual = ClientProfile.PRODUCT_RECOMMENDATION.wireValue)
         assertEquals(expected = "customer-service", actual = ClientProfile.CUSTOMER_SERVICE.wireValue)
+        assertEquals(expected = "contact-forms", actual = ClientProfile.CONTACT_FORMS.wireValue)
+        assertEquals(expected = "livechat", actual = ClientProfile.LIVECHAT.wireValue)
     }
 
     @Test
@@ -79,7 +81,7 @@ internal class SdkHeadersInterceptorTest {
         val canonical = ClientProfile.entries.joinToString(separator = ", ") { it.wireValue }
 
         assertEquals(
-            expected = "product-recommendation, customer-service",
+            expected = "product-recommendation, customer-service, contact-forms, livechat",
             actual = canonical
         )
         assertEquals(

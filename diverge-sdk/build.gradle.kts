@@ -143,6 +143,7 @@ tasks.register("verifyDokkaPublicApi") {
         val publicApi = setOf(
             "ai.askdiverge.ChatbotAttachments",
             "ai.askdiverge.ChatbotCallbacks",
+            "ai.askdiverge.ChatbotFeature",
             "ai.askdiverge.ChatbotRating",
             "ai.askdiverge.ChatbotSessionMetadata",
             "ai.askdiverge.DivergeEnvironment",

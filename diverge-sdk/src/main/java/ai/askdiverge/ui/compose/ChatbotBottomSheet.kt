@@ -29,6 +29,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import ai.askdiverge.ChatbotAttachments
 import ai.askdiverge.ChatbotCallbacks
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
 import ai.askdiverge.DivergeEnvironment
@@ -81,6 +82,10 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * session. Pass the same instance to every sheet. Read once, when the chat's ViewModel is created:
  * a different value passed while the sheet's ViewModel is alive has no effect. Defaults to null,
  * which sends no metadata.
+ * @param features the parts of the chat the app requests from the backend with every call. A feature
+ * reaches the visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when the
+ * chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has no
+ * effect. Defaults to every [ChatbotFeature], including those a later version adds.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +100,8 @@ fun ChatbotBottomSheet(
     attachments: ChatbotAttachments = ChatbotAttachments.DISABLED,
     rating: ChatbotRating = ChatbotRating.ENABLED,
     onLivechatSessionChange: (LivechatSessionInfo) -> Unit = {},
-    sessionMetadata: ChatbotSessionMetadata? = null
+    sessionMetadata: ChatbotSessionMetadata? = null,
+    features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet()
 ) {
     val viewModel: ChatbotViewModel = viewModel(
         factory = ChatbotViewModel.factory(
@@ -104,7 +110,8 @@ fun ChatbotBottomSheet(
             currentPage = currentPage,
             attachments = attachments,
             rating = rating,
-            sessionMetadata = sessionMetadata
+            sessionMetadata = sessionMetadata,
+            features = features
         )
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

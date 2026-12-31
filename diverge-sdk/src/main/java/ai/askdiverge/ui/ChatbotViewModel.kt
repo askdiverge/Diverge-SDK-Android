@@ -2,6 +2,7 @@ package ai.askdiverge.ui
 
 import ai.askdiverge.ChatbotAttachments
 import ai.askdiverge.ChatbotCallbacks
+import ai.askdiverge.ChatbotFeature
 import ai.askdiverge.LivechatSessionInfo
 import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
@@ -1517,12 +1518,14 @@ internal class ChatbotViewModel(
             currentPage: String? = null,
             attachments: ChatbotAttachments = ChatbotAttachments.DISABLED,
             rating: ChatbotRating = ChatbotRating.ENABLED,
-            sessionMetadata: ChatbotSessionMetadata? = null
+            sessionMetadata: ChatbotSessionMetadata? = null,
+            features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet()
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val dependencies = ChatbotDependencies(
                     chatbotCallbacks = chatbotCallbacks,
-                    environment = environment
+                    environment = environment,
+                    features = features
                 )
                 ChatbotViewModel(
                     initializeUseCase = dependencies.initializeUseCase,
