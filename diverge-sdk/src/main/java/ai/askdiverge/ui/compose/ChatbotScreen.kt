@@ -31,7 +31,8 @@ import ai.askdiverge.ui.compose.theme.screenBackground
  *
  * It fills the space it is given. Its background reaches behind the system bars and the display
  * cutout and its content stays clear of them, and of the keyboard, counting only the insets the
- * host has not consumed around it.
+ * host has not consumed around it. It draws in the host's window, so the keyboard needs the activity
+ * to have `android:windowSoftInputMode="adjustResize"`; a sheet has a window of its own.
  *
  * The chat lives in the nearest `ViewModelStoreOwner`. In a navigation destination that is the
  * destination itself, so the chat is kept while another destination covers it, and one opened again

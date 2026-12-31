@@ -68,7 +68,8 @@ composable("chat") {
 ```
 
 The screen keeps its content clear of the system bars, the display cutout and the keyboard, so draw
-it edge to edge. Inside a `Scaffold`, consume the padding you apply around it
+it edge to edge. It draws in your activity's window, so set `android:windowSoftInputMode="adjustResize"`
+on that activity in your manifest, or the keyboard can cover the composer. Inside a `Scaffold`, consume the padding you apply around it
 (`Modifier.padding(padding).consumeWindowInsets(padding)`), so the same inset is not added twice.
 
 Every parameter is documented in the KDoc shipped with the artifact.
