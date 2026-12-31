@@ -12,7 +12,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -29,7 +28,8 @@ import ai.askdiverge.ui.compose.theme.screenBackground
 private val SHEET_CORNER_RADIUS = 28.dp
 
 /**
- * The chatbot conversation presented as a modal bottom sheet.
+ * The chatbot conversation presented as a modal bottom sheet. [ChatbotScreen] shows the same chat
+ * without a sheet.
  *
  * @param chatbotCallbacks the host's implementation of the actions the chatbot delegates to it.
  * @param onDismiss called when the sheet has been dismissed (after any conversation-rating prompt).

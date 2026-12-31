@@ -54,6 +54,23 @@ if (isChatOpen) {
 }
 ```
 
+To show the chat full screen or as a navigation destination instead, use `ChatbotScreen`. It takes
+the same parameters and adds a back control; `onDismiss` runs when the visitor goes back, after any
+rating prompt.
+
+```kotlin
+composable("chat") {
+    ChatbotScreen(
+        chatbotCallbacks = remember { HostChatbotCallbacks(session) },
+        onDismiss = { navController.popBackStack() }
+    )
+}
+```
+
+The screen keeps its content clear of the system bars, the display cutout and the keyboard, so draw
+it edge to edge. Inside a `Scaffold`, consume the padding you apply around it
+(`Modifier.padding(padding).consumeWindowInsets(padding)`), so the same inset is not added twice.
+
 Every parameter is documented in the KDoc shipped with the artifact.
 
 **Session tokens** — your backend mints visitor tokens with your Diverge API key; the SDK asks

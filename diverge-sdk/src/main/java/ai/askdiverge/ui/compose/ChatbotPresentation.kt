@@ -43,6 +43,7 @@ private const val FONT_DIRECTORY = "ai.askdiverge/fonts"
  *
  * @param hasNavigateBackIcon whether the top bar has a back control, for a container the visitor
  * cannot close another way.
+ * @param acceptsBack whether back may close the chat now; a back it refuses does nothing.
  * @param container draws `chat` in the chat's theme. `canDismiss` asks whether the container may
  * close now; it returns false when the conversation-rating prompt opened instead.
  */
@@ -62,6 +63,7 @@ internal fun ChatbotPresentation(
     currentPageProvider: (suspend () -> Result<String?>)?,
     font: ChatbotFont,
     hasNavigateBackIcon: Boolean,
+    acceptsBack: () -> Boolean = { true },
     container: @Composable (canDismiss: () -> Boolean, chat: @Composable () -> Unit) -> Unit
 ) {
     val appContext = LocalContext.current.applicationContext
@@ -119,7 +121,7 @@ internal fun ChatbotPresentation(
     }
 
     val requestDismiss = {
-        if (viewModel.onSheetDismissRequested()) {
+        if (acceptsBack() && viewModel.onSheetDismissRequested()) {
             onDismiss()
         }
     }

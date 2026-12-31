@@ -25,6 +25,9 @@
   you pass wins over both. The SDK downloads the dashboard's font once, without the visitor token,
   and keeps one font under your app's cache directory. The chat opens in your font and switches when
   the dashboard's is ready, and stays in yours when that one cannot be loaded
+- `ChatbotScreen` shows the chat without a sheet, for a full screen or a navigation destination. It
+  takes the parameters of `ChatbotBottomSheet` and behaves the same, with a back control in its top
+  bar: the control and the system back both offer the conversation rating before `onDismiss` runs
 
 ### Changed
 

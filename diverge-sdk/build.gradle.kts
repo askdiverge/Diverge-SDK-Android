@@ -152,6 +152,7 @@ tasks.register("verifyDokkaPublicApi") {
             "ai.askdiverge.domain.exception.ChatbotException",
             "ai.askdiverge.domain.logging.ChatbotLogger",
             "ai.askdiverge.ui.compose.ChatbotBottomSheet",
+            "ai.askdiverge.ui.compose.ChatbotScreen",
         )
 
         val jar = javadocJar.get().asFile
