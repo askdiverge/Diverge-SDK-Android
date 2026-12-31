@@ -33,6 +33,7 @@ import ai.askdiverge.sdk.R
 @Composable
 internal fun PrivacyPolicyBottomSheet(
     privacyPolicyUrl: String,
+    offersDataDownload: Boolean,
     isExporting: Boolean,
     isSaveDialogOpen: Boolean,
     exportNotice: PrivacyExportNotice?,
@@ -78,24 +79,26 @@ internal fun PrivacyPolicyBottomSheet(
             }
         )
 
-        PrivacyPolicySheetRow(
-            leadingIcon = ChatbotIcons.Download,
-            text = stringResource(R.string.chat_privacy_policy_row_download_data),
-            trailingIcon = ChatbotIcons.ChevronRight,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            enabled = isIdle && exportNotice != PrivacyExportNotice.Unavailable,
-            trailing = if (isExporting) {
-                {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                }
-            } else {
-                null
-            },
-            onClick = onDownloadChatDataClick
-        )
+        if (offersDataDownload) {
+            PrivacyPolicySheetRow(
+                leadingIcon = ChatbotIcons.Download,
+                text = stringResource(R.string.chat_privacy_policy_row_download_data),
+                trailingIcon = ChatbotIcons.ChevronRight,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                enabled = isIdle && exportNotice != PrivacyExportNotice.Unavailable,
+                trailing = if (isExporting) {
+                    {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                } else {
+                    null
+                },
+                onClick = onDownloadChatDataClick
+            )
+        }
 
         // Stays composed so each notice is announced when it appears inside it.
         Box(
@@ -147,6 +150,7 @@ internal fun PrivacyPolicyBottomSheet(
 private fun PrivacyPolicyBottomSheetPreview() {
     PrivacyPolicyBottomSheet(
         privacyPolicyUrl = "https://www.boozt.com/privacy-policy",
+        offersDataDownload = true,
         isExporting = false,
         isSaveDialogOpen = false,
         exportNotice = null,

@@ -161,6 +161,7 @@ internal fun ChatbotPresentation(
                 onHistoryLoadFailed = viewModel::onHistoryLoadFailed,
                 modifier = Modifier.fillMaxSize(),
                 onDeleteChatData = viewModel::deleteChatData,
+                offersDataDownload = viewModel.offersDataDownload,
                 onExportChatData = viewModel::exportMyData,
                 onExportRequested = viewModel::onExportRequested,
                 onExportUnavailable = viewModel::onExportUnavailable,

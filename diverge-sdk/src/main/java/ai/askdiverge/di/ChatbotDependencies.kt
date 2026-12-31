@@ -139,10 +139,10 @@ private fun createRepository(
 
 /**
  * The client profiles a chat requests on `X-Diverge-Client-Profile`, on every authenticated call in
- * every environment: one for each of the host's [features], with contact forms and livechat
- * together sent as customer service. The backend grants a subset and registers the tools for what
- * it grants. The profiles follow [features] alone; with attachments disabled the chat drops photo
- * requests itself.
+ * every environment: product recommendations, contact forms and livechat, each when it is in the
+ * host's [features], with the last two together sent as customer service. The backend grants a
+ * subset and registers the tools for what it grants. The other features have no profile: the chat
+ * switches them itself, and without photos it drops the assistant's photo requests.
  */
 internal fun clientProfiles(features: Set<ChatbotFeature>): List<ClientProfile> {
     val contactForms = ChatbotFeature.CONTACT_FORMS in features

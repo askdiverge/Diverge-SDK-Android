@@ -125,6 +125,28 @@ internal class ChatbotDependenciesTest {
             assertProfileHeader("", emptySet())
         }
 
+        @Test
+        fun `the features the app switches alone never reach the header`() = runTest {
+            val requested = setOf(
+                ChatbotFeature.PRODUCT_RECOMMENDATIONS,
+                ChatbotFeature.CONTACT_FORMS,
+                ChatbotFeature.LIVECHAT
+            )
+            val switchedInApp = ChatbotFeature.entries.toSet() - requested
+
+            assertEquals(
+                setOf(
+                    ChatbotFeature.PHOTOS,
+                    ChatbotFeature.CONVERSATION_RATING,
+                    ChatbotFeature.BANNERS,
+                    ChatbotFeature.DATA_DOWNLOAD
+                ),
+                switchedInApp
+            )
+            switchedInApp.forEach { assertProfileHeader("", setOf(it)) }
+            assertProfileHeader("product-recommendation, customer-service", requested + switchedInApp)
+        }
+
         private suspend fun assertProfileHeader(expected: String, features: Set<ChatbotFeature>) {
             val (sut, recorder) = makeSUT(
                 environment = DivergeEnvironment.PRODUCTION,

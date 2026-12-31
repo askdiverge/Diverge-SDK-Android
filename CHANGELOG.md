@@ -4,13 +4,20 @@
 
 ### Added
 
-- `features` on `ChatbotBottomSheet` takes the `ChatbotFeature`s your app shows:
-  `PRODUCT_RECOMMENDATIONS`, `CONTACT_FORMS` and `LIVECHAT`. It defaults to every feature, so an app
-  that passes nothing keeps today's behaviour. Pass a smaller set to keep a feature out of your app
-  while the same chatbot offers it on your website, for example forms without livechat. The chat
-  requests only those features from the backend. Without `PRODUCT_RECOMMENDATIONS` it shows no
-  product cards; without `CONTACT_FORMS`, none of the assistant's forms or photo requests; without
-  `LIVECHAT`, no handover card, livechat control or waiting-room form
+- `features` on `ChatbotBottomSheet` takes the `ChatbotFeature`s your app shows and is the one place
+  to switch each on or off: `PRODUCT_RECOMMENDATIONS`, `CONTACT_FORMS`, `LIVECHAT`, `PHOTOS`,
+  `CONVERSATION_RATING`, `BANNERS` and `DATA_DOWNLOAD`. It defaults to every feature except `PHOTOS`,
+  so an app that passes nothing keeps today's behaviour. Pass another set to keep a feature out of
+  your app while the same chatbot offers it on your website, for example forms without livechat. The
+  chat requests only the first three from the backend, and only those in the set. Without
+  `PRODUCT_RECOMMENDATIONS` it shows no product cards; without `CONTACT_FORMS`, none of the
+  assistant's forms or photo requests; without `LIVECHAT`, no handover card, livechat control or
+  waiting-room form; without `PHOTOS`, nowhere to pick a photo; without `CONVERSATION_RATING`, no
+  question on closing the chat; without `BANNERS`, no banners and no request for them; without
+  `DATA_DOWNLOAD`, no "Download my data"
+- `attachments` and `rating` keep working beside `features`. Photos are offered when `features` has
+  `PHOTOS` or `attachments` is `PHOTO_LIBRARY`; the rating is asked when `features` has
+  `CONVERSATION_RATING` and `rating` is `ENABLED`
 - The logo set for the chatbot in the Diverge dashboard now shows at the top of the conversation,
   above the subtitle, 40 dp high and aligned left, center or right as configured. A chatbot without a
   logo, or with one that cannot be loaded, looks as before. Hosts need no change
