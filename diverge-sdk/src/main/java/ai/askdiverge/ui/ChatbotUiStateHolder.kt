@@ -234,20 +234,17 @@ internal class ChatbotUiStateHolder {
         }
     }
 
-    // A send cancelled before its request went out takes its bubbles back and returns its draft. Once
-    // the bubbles are gone the conversation was replaced, and the draft of an earlier visitor must not
-    // reach the next one's composer.
-    fun onUnsentMessageWithdrawn(
-        bubbleIds: Set<String>,
-        restoredInput: String?,
-        restoredAttachments: List<PendingComposerAttachment>
+    // Returns messages a failed reset or delete kept from being sent. Text typed since is the draft
+    // now, and stays as it is.
+    fun onUnsentDraftReturned(
+        text: String,
+        attachments: List<PendingComposerAttachment>
     ) {
         _uiState.update { state ->
-            if (state.conversation.none { it.id in bubbleIds }) return@update state
+            if (state.inputMessage.isNotBlank()) return@update state
             state.copy(
-                inputMessage = restoredInput ?: state.inputMessage,
-                pendingAttachments = restoredAttachments + state.pendingAttachments,
-                conversation = state.conversation.filterNot { it.id in bubbleIds }
+                inputMessage = text,
+                pendingAttachments = attachments + state.pendingAttachments
             )
         }
     }
@@ -270,9 +267,9 @@ internal class ChatbotUiStateHolder {
         }
     }
 
-    // Takes a livechat send's bubbles back and leaves the input field and the snackbar as they are:
-    // the send was cancelled, or the server's copy of the message is already on screen.
-    fun onLivechatSendWithdrawn(bubbleIds: Set<String>) {
+    // Takes a send's bubbles back and leaves the input field and the snackbar as they are: the send
+    // was cancelled, or the server's copy of the message is already on screen.
+    fun onSendWithdrawn(bubbleIds: Set<String>) {
         _uiState.update { state ->
             state.copy(conversation = state.conversation.filterNot { it.id in bubbleIds })
         }

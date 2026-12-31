@@ -134,7 +134,7 @@ internal class ChatbotUiStateHolderTest {
         val withdrawn = send("two")
         stateHolder.onInputChanged("draft")
 
-        stateHolder.onLivechatSendWithdrawn(withdrawn)
+        stateHolder.onSendWithdrawn(withdrawn)
 
         val state = stateHolder.uiState.value
         assertEquals(listOf("one".toUserMessageItem().part), state.conversation.map { it.part })
