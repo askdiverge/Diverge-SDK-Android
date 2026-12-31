@@ -1,10 +1,10 @@
 package ai.askdiverge.data.interceptor
 
 /**
- * A chat feature a chat requests from the backend: one for each feature the host configures, with
- * contact forms and livechat together requested as customer service. The chat sends every profile
- * it requests on each authenticated call, as a comma-separated list in
- * [SdkHeadersInterceptor.CLIENT_PROFILE_HEADER].
+ * A chat feature a chat requests from the backend: one for each feature the host configures that
+ * the backend registers tools for, with contact forms and livechat together requested as customer
+ * service. The chat sends every profile it requests on each authenticated call, as a comma-separated
+ * list in [SdkHeadersInterceptor.CLIENT_PROFILE_HEADER].
  *
  * The backend grants a subset of the list and registers the assistant's tools for the granted
  * profiles only, so one conversation can combine several features while the assistant reaches

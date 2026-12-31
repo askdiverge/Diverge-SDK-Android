@@ -23,6 +23,7 @@ import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
 import ai.askdiverge.DivergeEnvironment
 import ai.askdiverge.LivechatSessionInfo
+import ai.askdiverge.ui.DEFAULT_FEATURES
 import ai.askdiverge.ui.compose.theme.screenBackground
 
 private val SHEET_CORNER_RADIUS = 28.dp
@@ -46,15 +47,17 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * [DivergeEnvironment.PRODUCTION].
  * @param attachments whether the system photo picker is offered: in the composer, to send photos
  * to the assistant or a live agent, on the card shown when the assistant asks for a photo, and in
- * form file fields and support-ticket photos. Defaults to [ChatbotAttachments.DISABLED], which
- * also hides that card; pass [ChatbotAttachments.PHOTO_LIBRARY] to offer photo attach.
+ * form file fields and support-ticket photos. [ChatbotFeature.PHOTOS] in [features] does the same,
+ * next to the chat's other switches; photos are offered when either says so. Defaults to
+ * [ChatbotAttachments.DISABLED], which leaves the choice to [features].
  * Read once, when the chat's ViewModel is created: a different value passed while the sheet's
  * ViewModel is alive has no effect.
  * @param rating whether dismissing the sheet may offer a conversation rating after the visitor has
  * sent a message. Read once, when the chat's ViewModel is created: a different value passed while
- * the sheet's ViewModel is alive has no effect. Defaults to [ChatbotRating.ENABLED]; pass
- * [ChatbotRating.DISABLED] to call
- * [onDismiss] immediately on dismiss.
+ * the sheet's ViewModel is alive has no effect. Leaving [ChatbotFeature.CONVERSATION_RATING] out of
+ * [features] switches it off too, next to the chat's other switches; the chat asks only when both
+ * allow it. Defaults to [ChatbotRating.ENABLED], which leaves the choice to [features]; pass
+ * [ChatbotRating.DISABLED] to call [onDismiss] immediately on dismiss.
  * @param onLivechatSessionChange called on the main thread with the visitor's livechat session
  * ([LivechatSessionInfo]) once it has been read: on each presentation of the sheet, then on every
  * change of status or agent name while the sheet is on screen and the host is started. Use it for
@@ -68,14 +71,17 @@ private val SHEET_CORNER_RADIUS = 28.dp
  * session. Pass the same instance to every sheet. Read once, when the chat's ViewModel is created:
  * a different value passed while the sheet's ViewModel is alive has no effect. Defaults to null,
  * which sends no metadata.
- * @param features the parts of the chat the app shows. The chat requests them from the backend with
- * every call and leaves out what arrives for a feature outside the set; a feature reaches the
- * visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when the
- * chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has no
- * effect. Without [ChatbotFeature.LIVECHAT] the chat does not look for an open livechat session:
+ * @param features the parts of the chat the app shows, the one place to switch each on or off. The
+ * chat leaves out what belongs to a feature outside the set, except that [attachments] set to
+ * [ChatbotAttachments.PHOTO_LIBRARY] keeps photos on without [ChatbotFeature.PHOTOS]. It requests
+ * product recommendations, contact forms and livechat from the backend with every call; each reaches
+ * the visitor when it is also switched on for the chatbot in the Diverge dashboard. Read once, when
+ * the chat's ViewModel is created: a different value passed while the sheet's ViewModel is alive has
+ * no effect. Without [ChatbotFeature.LIVECHAT] the chat does not look for an open livechat session:
  * [onLivechatSessionChange] reports [LivechatSessionInfo.Status.INACTIVE] even while the visitor is
  * with an agent elsewhere, and their messages here are then refused until that session closes.
- * Defaults to every [ChatbotFeature], including those a later version adds.
+ * Defaults to every [ChatbotFeature] except [ChatbotFeature.PHOTOS], including those a later version
+ * adds.
  * @param currentPageProvider names the page the visitor is on as each message, form submission and
  * livechat handover is sent, for an app whose page changes while the chat is open. What it returns
  * is forwarded to the Diverge backend as it is; describe the screen, never the person. When it
@@ -103,7 +109,7 @@ fun ChatbotBottomSheet(
     rating: ChatbotRating = ChatbotRating.ENABLED,
     onLivechatSessionChange: (LivechatSessionInfo) -> Unit = {},
     sessionMetadata: ChatbotSessionMetadata? = null,
-    features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet(),
+    features: Set<ChatbotFeature> = DEFAULT_FEATURES,
     currentPageProvider: (suspend () -> Result<String?>)? = null,
     font: ChatbotFont = ChatbotFont.HOST
 ) {

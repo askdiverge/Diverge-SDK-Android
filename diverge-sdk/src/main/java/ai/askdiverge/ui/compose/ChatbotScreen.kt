@@ -22,6 +22,7 @@ import ai.askdiverge.ChatbotRating
 import ai.askdiverge.ChatbotSessionMetadata
 import ai.askdiverge.DivergeEnvironment
 import ai.askdiverge.LivechatSessionInfo
+import ai.askdiverge.ui.DEFAULT_FEATURES
 import ai.askdiverge.ui.compose.theme.screenBackground
 
 /**
@@ -50,18 +51,21 @@ import ai.askdiverge.ui.compose.theme.screenBackground
  * @param environment which Diverge backend the chat talks to. Defaults to
  * [DivergeEnvironment.PRODUCTION].
  * @param attachments whether the system photo picker is offered, as on [ChatbotBottomSheet].
+ * [ChatbotFeature.PHOTOS] in [features] does the same; photos are offered when either says so.
  * Defaults to [ChatbotAttachments.DISABLED]. Read once, when the chat's ViewModel is created.
  * @param rating whether leaving the chat may offer a conversation rating after the visitor has sent
- * a message. Defaults to [ChatbotRating.ENABLED]. Read once, when the chat's ViewModel is created.
+ * a message. The chat asks only when [ChatbotFeature.CONVERSATION_RATING] is in [features] too.
+ * Defaults to [ChatbotRating.ENABLED]. Read once, when the chat's ViewModel is created.
  * @param onLivechatSessionChange called on the main thread with the visitor's livechat session, as
  * on [ChatbotBottomSheet]: on each presentation of the screen, then on every change while it is
  * showing and the host is started. Defaults to a no-op.
  * @param sessionMetadata the host's [ChatbotSessionMetadata], the same instance it passes to every
  * other chat. Defaults to null, which sends no metadata. Read once, when the chat's ViewModel is
  * created.
- * @param features the parts of the chat the app shows, as on [ChatbotBottomSheet]. Defaults to every
- * [ChatbotFeature], including those a later version adds. Read once, when the chat's ViewModel is
- * created.
+ * @param features the parts of the chat the app shows, the one place to switch each on or off, as on
+ * [ChatbotBottomSheet]. Defaults to every [ChatbotFeature] except [ChatbotFeature.PHOTOS], including
+ * those a later version adds. [attachments] set to [ChatbotAttachments.PHOTO_LIBRARY] keeps photos
+ * on without [ChatbotFeature.PHOTOS]. Read once, when the chat's ViewModel is created.
  * @param currentPageProvider names the page the visitor is on as each message, form submission and
  * livechat handover is sent, as on [ChatbotBottomSheet]. Defaults to null, which sends [currentPage]
  * every time. Pass it by name, not as a trailing lambda.
@@ -81,7 +85,7 @@ fun ChatbotScreen(
     rating: ChatbotRating = ChatbotRating.ENABLED,
     onLivechatSessionChange: (LivechatSessionInfo) -> Unit = {},
     sessionMetadata: ChatbotSessionMetadata? = null,
-    features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet(),
+    features: Set<ChatbotFeature> = DEFAULT_FEATURES,
     currentPageProvider: (suspend () -> Result<String?>)? = null,
     font: ChatbotFont = ChatbotFont.HOST
 ) {

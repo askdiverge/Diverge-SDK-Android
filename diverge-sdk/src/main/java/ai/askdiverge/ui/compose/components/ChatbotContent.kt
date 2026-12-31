@@ -118,6 +118,7 @@ internal fun ChatbotContent(
     modifier: Modifier = Modifier,
     onDeleteChatData: () -> Unit = {},
     onExportChatData: (ExportDestination) -> Unit = {},
+    offersDataDownload: Boolean = true,
     onExportRequested: () -> Unit = {},
     onExportUnavailable: (Throwable) -> Unit = {},
     onResetConversation: () -> Unit = {},
@@ -517,6 +518,7 @@ internal fun ChatbotContent(
     when (uiState.activeSheet) {
         SheetType.Privacy -> PrivacyPolicyBottomSheet(
             privacyPolicyUrl = uiState.session.privacyPolicyUrl,
+            offersDataDownload = offersDataDownload,
             isExporting = uiState.isExportingChatData,
             isSaveDialogOpen = isSaveDialogOpen,
             exportNotice = uiState.privacyExportNotice,

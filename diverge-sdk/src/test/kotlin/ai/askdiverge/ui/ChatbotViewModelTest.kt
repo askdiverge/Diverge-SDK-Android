@@ -198,9 +198,8 @@ internal class ChatbotViewModelTest {
 
     private fun createViewModel(
         currentPage: String? = null,
-        offersAttachments: Boolean = true,
+        features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet(),
         encodeDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
-        ratingEnabled: Boolean = true,
         rateConversationUseCase: RateConversationUseCase = this.rateConversationUseCase,
         dashboardFontLoader: DashboardFontLoader? = null
     ): ChatbotViewModel = ChatbotViewModel(
@@ -221,8 +220,7 @@ internal class ChatbotViewModelTest {
         streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
         uiStateHolder = uiStateHolder,
         currentPage = currentPage,
-        offersAttachments = offersAttachments,
-        features = ChatbotFeature.entries.toSet(),
+        features = features,
         encodeDispatcher = encodeDispatcher,
         createLivechatSession = { scope ->
             LivechatSession(
@@ -237,7 +235,6 @@ internal class ChatbotViewModelTest {
         patchFormValuesUseCase = mockk(relaxed = true),
         submitLivechatFeedbackUseCase = mockk(relaxed = true),
         rateConversationUseCase = rateConversationUseCase,
-        ratingEnabled = ratingEnabled,
         dashboardFontLoader = dashboardFontLoader
     )
 
@@ -2966,7 +2963,6 @@ internal class ChatbotViewModelTest {
             streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
             uiStateHolder = uiStateHolder,
             currentPage = null,
-            offersAttachments = true,
             features = ChatbotFeature.entries.toSet(),
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
@@ -2978,7 +2974,6 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = ai.askdiverge.domain.usecase.PatchFormValuesUseCase(repository),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true,
             dashboardFontLoader = null
         )
 
@@ -3881,8 +3876,7 @@ internal class ChatbotViewModelTest {
             streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
             uiStateHolder = uiStateHolder,
             currentPage = null,
-            offersAttachments = false,
-            features = ChatbotFeature.entries.toSet(),
+            features = ChatbotFeature.entries.toSet() - ChatbotFeature.PHOTOS,
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
                 LivechatSession(
@@ -3897,7 +3891,6 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true,
             dashboardFontLoader = null
         )
 
@@ -3917,7 +3910,7 @@ internal class ChatbotViewModelTest {
 
     @Test
     fun `an image-upload prompt is refused while attach is unavailable`() {
-        val viewModel = createViewModel(offersAttachments = false)
+        val viewModel = createViewModel(features = ChatbotFeature.entries.toSet() - ChatbotFeature.PHOTOS)
 
         val armed = viewModel.onImageUploadPromptAddPhoto(maxSizeBytes = 2_000)
 
@@ -4009,14 +4002,14 @@ internal class ChatbotViewModelTest {
 
         @Test
         fun `streamed in a reply shows its card when the host offers photos`() {
-            val parts = streamedReplyParts(offersAttachments = true)
+            val parts = streamedReplyParts(features = ChatbotFeature.entries.toSet())
 
             assertEquals(listOf(card), parts.filterIsInstance<MessagePartUiModel.RequestImageUpload>())
         }
 
         @Test
         fun `streamed in a reply shows only the reply's text when the host disables attachments`() {
-            val parts = streamedReplyParts(offersAttachments = false)
+            val parts = streamedReplyParts(features = ChatbotFeature.entries.toSet() - ChatbotFeature.PHOTOS)
 
             assertTrue(parts.none { it is MessagePartUiModel.RequestImageUpload })
             assertTrue(text in parts)
@@ -4024,41 +4017,41 @@ internal class ChatbotViewModelTest {
 
         @Test
         fun `in a history page shows its card when the host offers photos`() {
-            val parts = historyPageParts(offersAttachments = true)
+            val parts = historyPageParts(features = ChatbotFeature.entries.toSet())
 
             assertEquals(listOf(card, text), parts)
         }
 
         @Test
         fun `in a history page shows only the message's text when the host disables attachments`() {
-            val parts = historyPageParts(offersAttachments = false)
+            val parts = historyPageParts(features = ChatbotFeature.entries.toSet() - ChatbotFeature.PHOTOS)
 
             assertEquals(listOf<MessagePartUiModel>(text), parts)
         }
 
         @Test
         fun `in a livechat message shows its card when the host offers photos`() = runTest {
-            val parts = livechatMessageParts(offersAttachments = true)
+            val parts = livechatMessageParts(features = ChatbotFeature.entries.toSet())
 
             assertEquals(listOf(card), parts.filterIsInstance<MessagePartUiModel.RequestImageUpload>())
         }
 
         @Test
         fun `in a livechat message shows only the message's text when the host disables attachments`() = runTest {
-            val parts = livechatMessageParts(offersAttachments = false)
+            val parts = livechatMessageParts(features = ChatbotFeature.entries.toSet() - ChatbotFeature.PHOTOS)
 
             assertTrue(parts.none { it is MessagePartUiModel.RequestImageUpload })
             assertTrue(text in parts)
         }
 
-        private fun streamedReplyParts(offersAttachments: Boolean): List<MessagePartUiModel> {
+        private fun streamedReplyParts(features: Set<ChatbotFeature>): List<MessagePartUiModel> {
             val reply = listOf(sampleRichTextPart(), request)
             every { sendMessageUseCase(message = "hi", images = any(), currentPage = null) } returns flowOf(
                 StreamPartEvent(part = reply[0]),
                 StreamPartEvent(part = reply[1]),
                 StreamDoneEvent(message = sampleMessage(id = "reply-1", parts = reply))
             )
-            val viewModel = createViewModel(offersAttachments = offersAttachments)
+            val viewModel = createViewModel(features = features)
 
             viewModel.send("hi")
 
@@ -4066,10 +4059,10 @@ internal class ChatbotViewModelTest {
         }
 
         // Presents the page the way the conversation list does, so the mapped bubbles can be read.
-        private fun historyPageParts(offersAttachments: Boolean): List<MessagePartUiModel> {
+        private fun historyPageParts(features: Set<ChatbotFeature>): List<MessagePartUiModel> {
             val page = listOf(sampleMessage(id = "message-1", parts = listOf(sampleRichTextPart(), request)))
             every { getMessageHistoryUseCase(pagingConfig = any(), onRefreshLoaded = any()) } returns flowOf(PagingData.from(page))
-            val viewModel = createViewModel(offersAttachments = offersAttachments)
+            val viewModel = createViewModel(features = features)
             val presenter = object : PagingDataPresenter<ChatBubbleUiModel>() {
                 override suspend fun presentPagingDataEvent(event: PagingDataEvent<ChatBubbleUiModel>) = Unit
             }
@@ -4079,7 +4072,7 @@ internal class ChatbotViewModelTest {
             return presenter.snapshot().items.map { it.part }
         }
 
-        private suspend fun livechatMessageParts(offersAttachments: Boolean): List<MessagePartUiModel> {
+        private suspend fun livechatMessageParts(features: Set<ChatbotFeature>): List<MessagePartUiModel> {
             val tick = Channel<Unit>()
             val message = LivechatMessage(
                 messageId = "m-request",
@@ -4092,7 +4085,7 @@ internal class ChatbotViewModelTest {
             val viewModel = createLivechatViewModel(
                 repository = livechatRepository(livechatSync(), livechatSync(message)),
                 sendLivechatMessageUseCase = mockk(relaxed = true),
-                offersAttachments = offersAttachments
+                features = features
             ) { tick.receive() }
 
             tick.send(Unit)
@@ -4316,7 +4309,7 @@ internal class ChatbotViewModelTest {
 
     @Test
     fun `a photo picked while attach is unavailable shows the attach failure`() {
-        val viewModel = createViewModel(offersAttachments = false)
+        val viewModel = createViewModel(features = ChatbotFeature.entries.toSet() - ChatbotFeature.PHOTOS)
 
         viewModel.onComposerPhotoPicked { error("the photo is not read") }
 
@@ -4452,7 +4445,6 @@ internal class ChatbotViewModelTest {
             streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
             uiStateHolder = uiStateHolder,
             currentPage = null,
-            offersAttachments = true,
             features = ChatbotFeature.entries.toSet(),
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
@@ -4464,7 +4456,6 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = mockk(relaxed = true),
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true,
             dashboardFontLoader = null
         )
         seedPendingPhoto()
@@ -5253,8 +5244,10 @@ internal class ChatbotViewModelTest {
         }
 
         @Test
-        fun `DISABLED skips the rating prompt`() {
-            val viewModel = createViewModel(ratingEnabled = false)
+        fun `without CONVERSATION_RATING a dismiss after a user message closes immediately`() {
+            val viewModel = createViewModel(
+                features = ChatbotFeature.entries.toSet() - ChatbotFeature.CONVERSATION_RATING
+            )
             sendAssistantMessage(viewModel)
             assertTrue(viewModel.onSheetDismissRequested())
             assertNull(viewModel.uiState.value.conversationRating)
@@ -6227,7 +6220,7 @@ internal class ChatbotViewModelTest {
         submitLivechatFeedbackUseCase: ai.askdiverge.domain.usecase.SubmitLivechatFeedbackUseCase =
             mockk(relaxed = true),
         attachmentsEnabled: Boolean = true,
-        offersAttachments: Boolean = true,
+        features: Set<ChatbotFeature> = ChatbotFeature.entries.toSet(),
         delayMs: suspend (Long) -> Unit
     ): ChatbotViewModel {
         coEvery { initializeUseCase() } returns Result.success(
@@ -6259,8 +6252,7 @@ internal class ChatbotViewModelTest {
             streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
             uiStateHolder = uiStateHolder,
             currentPage = null,
-            offersAttachments = offersAttachments,
-            features = ChatbotFeature.entries.toSet(),
+            features = features,
             encodeDispatcher = UnconfinedTestDispatcher(),
             createLivechatSession = { scope ->
                 LivechatSession(repository = repository, scope = scope, delayMs = delayMs)
@@ -6271,7 +6263,6 @@ internal class ChatbotViewModelTest {
             patchFormValuesUseCase = mockk(relaxed = true),
             submitLivechatFeedbackUseCase = submitLivechatFeedbackUseCase,
             rateConversationUseCase = mockk(relaxed = true),
-            ratingEnabled = true,
             dashboardFontLoader = null
         )
     }

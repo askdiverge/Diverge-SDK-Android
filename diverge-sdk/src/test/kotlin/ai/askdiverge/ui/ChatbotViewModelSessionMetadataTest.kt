@@ -399,8 +399,8 @@ internal class ChatbotViewModelSessionMetadataTest {
         streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
         uiStateHolder = ChatbotUiStateHolder(),
         currentPage = null,
-        offersAttachments = false,
-        features = ChatbotFeature.entries.toSet(),
+        features = ChatbotFeature.entries.toSet() -
+            setOf(ChatbotFeature.PHOTOS, ChatbotFeature.CONVERSATION_RATING),
         encodeDispatcher = UnconfinedTestDispatcher(),
         createLivechatSession = { scope ->
             LivechatSession(
@@ -415,7 +415,6 @@ internal class ChatbotViewModelSessionMetadataTest {
         patchFormValuesUseCase = mockk(relaxed = true),
         submitLivechatFeedbackUseCase = mockk(relaxed = true),
         rateConversationUseCase = mockk(relaxed = true),
-        ratingEnabled = false,
         dashboardFontLoader = null
     )
 }

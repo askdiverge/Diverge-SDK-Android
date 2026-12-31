@@ -155,7 +155,6 @@ internal class ChatbotViewModel(
     // The page the sheet was last opened from. Each open replaces it, so a ViewModel the host
     // reuses on another page reports that page with banners, messages, forms and handovers.
     private var currentPage: String?,
-    internal val offersAttachments: Boolean,
     features: Set<ChatbotFeature>,
     private val encodeDispatcher: CoroutineDispatcher,
     createLivechatSession: (CoroutineScope) -> LivechatSession,
@@ -165,7 +164,6 @@ internal class ChatbotViewModel(
     patchFormValuesUseCase: PatchFormValuesUseCase,
     submitLivechatFeedbackUseCase: SubmitLivechatFeedbackUseCase,
     rateConversationUseCase: RateConversationUseCase,
-    ratingEnabled: Boolean,
     // Null unless the host asked for the dashboard's font.
     private val dashboardFontLoader: DashboardFontLoader?
 ) : ViewModel() {
@@ -173,7 +171,11 @@ internal class ChatbotViewModel(
     internal val uiState: StateFlow<ChatbotUiState> = uiStateHolder.uiState
 
     // The features the host shows, copied so the chat keeps to the set it was created with.
-    private val shownFeatures: Set<ChatbotFeature> = features.toSet()
+    internal val shownFeatures: Set<ChatbotFeature> = features.toSet()
+
+    internal val offersAttachments: Boolean = ChatbotFeature.PHOTOS in shownFeatures
+
+    internal val offersDataDownload: Boolean = ChatbotFeature.DATA_DOWNLOAD in shownFeatures
 
     /**
      * The visitor's livechat session for the host: the current one when collected, then each
@@ -240,7 +242,7 @@ internal class ChatbotViewModel(
         uiStateHolder = uiStateHolder,
         rateConversationUseCase = rateConversationUseCase,
         scope = viewModelScope,
-        ratingEnabled = ratingEnabled,
+        ratingEnabled = ChatbotFeature.CONVERSATION_RATING in shownFeatures,
         hasVisitorMessage = {
             visitorHasSentMessage ||
                 uiStateHolder.uiState.value.conversation.any { it.role == MessageRoleUiModel.USER }
@@ -490,14 +492,16 @@ internal class ChatbotViewModel(
 
     /**
      * Saves the visitor's GDPR export to [destination], the document they picked in the system save
-     * dialog. Runs only while Privacy is open on a Ready chat and no other export runs; otherwise
-     * [destination] is discarded, so a save that arrives after the activity was recreated, after a
-     * reconnect, or twice leaves nothing behind. Session expiry dismisses Privacy and ends the
-     * session; other failures stay on the sheet with an inline error. The visitor token is kept.
+     * dialog. Runs only in a chat that offers the download, while Privacy is open on a Ready chat and
+     * no other export runs; otherwise [destination] is discarded, so a save that arrives after the
+     * activity was recreated, after a reconnect, or twice leaves nothing behind. Session expiry
+     * dismisses Privacy and ends the session; other failures stay on the sheet with an inline error.
+     * The visitor token is kept.
      */
     internal fun exportMyData(destination: ExportDestination) {
         val state = uiState.value
-        if (state.isExportingChatData ||
+        if (!offersDataDownload ||
+            state.isExportingChatData ||
             state.activeSheet != SheetType.Privacy ||
             state.session.connectionState !is ChatConnectionState.Ready
         ) {
@@ -948,6 +952,7 @@ internal class ChatbotViewModel(
      * that own the session (history, send, livechat) decide when it has expired.
      */
     private fun loadBanners() {
+        if (ChatbotFeature.BANNERS !in shownFeatures) return
         bannersJob?.cancel()
         bannersJob = viewModelScope.launch {
             fetchBannersUseCase(pageUrl = currentPage).onSuccess(uiStateHolder::setBanners)
@@ -1636,8 +1641,11 @@ internal class ChatbotViewModel(
                     streamingMessageBuilder = StreamingMessageBuilder(DefaultPartBuilderFactory()),
                     uiStateHolder = ChatbotUiStateHolder(),
                     currentPage = currentPage,
-                    offersAttachments = attachments == ChatbotAttachments.PHOTO_LIBRARY,
-                    features = features,
+                    features = shownFeatures(
+                        features = features,
+                        attachments = attachments,
+                        rating = rating
+                    ),
                     encodeDispatcher = Dispatchers.Default,
                     createLivechatSession = { scope -> dependencies.createLivechatSession(scope) },
                     submitActionUseCase = dependencies.submitActionUseCase,
@@ -1646,7 +1654,6 @@ internal class ChatbotViewModel(
                     patchFormValuesUseCase = dependencies.patchFormValuesUseCase,
                     submitLivechatFeedbackUseCase = dependencies.submitLivechatFeedbackUseCase,
                     rateConversationUseCase = dependencies.rateConversationUseCase,
-                    ratingEnabled = rating == ChatbotRating.ENABLED,
                     dashboardFontLoader = fontDirectory?.let(dependencies::createDashboardFontLoader)
                 )
             }
