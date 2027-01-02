@@ -73,12 +73,14 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -352,6 +354,41 @@ class ChatbotRepositoryImplTest {
             repository.invalidateSession()
 
             verify { tokenLocalDataSource.clear() }
+        }
+
+        @Test
+        fun `drops a token the host supplies after the connect was cancelled`() = runTest {
+            every { tokenLocalDataSource.getToken() } returns null
+            val token = CompletableDeferred<Unit>()
+            coEvery { chatbotCallbacks.fetchToken() } coAnswers {
+                withContext(NonCancellable) { token.await() }
+                Result.success("previous-visitor-token")
+            }
+            val connect = launch(UnconfinedTestDispatcher(testScheduler)) { repository.startSession() }
+
+            connect.cancel()
+            token.complete(Unit)
+            connect.join()
+
+            verify(exactly = 0) { tokenLocalDataSource.setToken(any()) }
+        }
+
+        @Test
+        fun `a connect that was cancelled does not report the host's late error`() = runTest {
+            val answer = CompletableDeferred<Unit>()
+            every { tokenLocalDataSource.getToken() } returns null
+            coEvery { chatbotCallbacks.fetchToken() } coAnswers {
+                withContext(NonCancellable) { answer.await() }
+                throw IllegalStateException("offline")
+            }
+            var reported: Result<Unit>? = null
+            val connect = launch(UnconfinedTestDispatcher(testScheduler)) { reported = repository.startSession() }
+
+            connect.cancel()
+            answer.complete(Unit)
+            connect.join()
+
+            assertNull(reported)
         }
     }
 

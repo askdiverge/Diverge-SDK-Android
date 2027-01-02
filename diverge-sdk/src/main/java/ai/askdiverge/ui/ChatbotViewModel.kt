@@ -342,6 +342,13 @@ internal class ChatbotViewModel(
     private val livechatSends = SupervisorJob(viewModelScope.coroutineContext[Job])
     private var lastLivechatSend: Job? = null
 
+    // A reset or delete belongs to the visitor who asked for it. They are children of this job so the
+    // host's next session invalidation can cancel them, and how they end never reaches the next visitor.
+    private val conversationReplacements = SupervisorJob(viewModelScope.coroutineContext[Job])
+
+    // Tells a reset whether the visitor it renews the token for is still the chat's.
+    private var hostInvalidations = 0
+
     // Snapshots synced while a send or reply is in flight wait for it: a livechat send's server id
     // must be known so its echo is recognised, and notes and messages must not land above the
     // visitor's bubble, which a failed send rolls back.
@@ -375,6 +382,8 @@ internal class ChatbotViewModel(
         initialize()
         viewModelScope.launch {
             getSessionInvalidationsUseCase().collect {
+                hostInvalidations += 1
+                conversationReplacements.cancelChildren()
                 invalidateSessionUseCase()
                 // The visitor may be a different one.
                 clearConversationRatingGate()
@@ -772,7 +781,7 @@ internal class ChatbotViewModel(
         withholdUnsentMessages()
         sendJob?.cancel()
         composerPhotoJob?.cancel()
-        viewModelScope.launch {
+        viewModelScope.launch(conversationReplacements) {
             val restorePoint = livechatRestorePoint()
             uiStateHolder.onDeleteChatDataStarted()
             // Metadata the host sets from here waits, and goes with the visitor's data.
@@ -832,7 +841,8 @@ internal class ChatbotViewModel(
         withholdUnsentMessages()
         sendJob?.cancel()
         composerPhotoJob?.cancel()
-        viewModelScope.launch {
+        viewModelScope.launch(conversationReplacements) {
+            val invalidationsAtStart = hostInvalidations
             uiStateHolder.onConversationResetStarted()
             // What the host sets from here on is for the session the new token starts.
             bindSessionMetadata()
@@ -842,10 +852,15 @@ internal class ChatbotViewModel(
             // The open session is closed only once the host has supplied the new token, while the
             // current one is still in place, so a failed reset leaves it open. The host may be trading
             // its token for the new one, so that finishes even when the chat is gone by then; a chat
-            // that is gone takes no result.
+            // that is gone takes no result. Once the host has invalidated the session, the current
+            // token is the next visitor's: the new one is dropped and no livechat session is closed.
             val renewal = withContext(NonCancellable) {
                 renewTokenUseCase(
-                    beforeReplacing = { if (closeOnServer) closeLivechatForReset() }
+                    beforeReplacing = {
+                        checkNotInvalidatedSince(invalidationsAtStart)
+                        if (closeOnServer) closeLivechatForReset()
+                        checkNotInvalidatedSince(invalidationsAtStart)
+                    }
                 )
             }
             ensureActive()
@@ -868,6 +883,9 @@ internal class ChatbotViewModel(
             }
         }
     }
+
+    private fun checkNotInvalidatedSince(invalidations: Int) =
+        check(hostInvalidations == invalidations) { "The host invalidated the session during the reset" }
 
     // A message that waits for its page, or for the livechat message before it, shows as sent with no
     // request made. A reset or delete takes such messages off the screen, and returns them to the

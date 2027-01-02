@@ -314,6 +314,32 @@ internal class ChatbotViewModelSessionMetadataTest {
         }
 
         @Test
+        fun `a delete that finishes after the host invalidates the session leaves the next visitor's metadata alone`() =
+            runTest {
+                val deleted = CompletableDeferred<Unit>()
+                coEvery { deleteChatDataUseCase() } coAnswers {
+                    deleted.await()
+                    Result.success(Unit)
+                }
+                val (queue, patcher) = makeQueue()
+                val viewModel = makeSUT(queue, patcher)
+                viewModel.onChatVisible()
+                viewModel.deleteChatData()
+                val reconnected = CompletableDeferred<Unit>()
+                coEvery { initializeUseCase() } coAnswers {
+                    reconnected.await()
+                    Result.success(sampleConfig())
+                }
+
+                sessionInvalidations.emit(Unit)
+                queue.enqueue(screen("signed in"))
+                deleted.complete(Unit)
+                reconnected.complete(Unit)
+
+                assertEquals(listOf(screen("signed in")), patcher.sent)
+            }
+
+        @Test
         fun `a delete that finishes after its chat is gone leaves the next visitor's metadata alone`() {
             val deleted = CompletableDeferred<Unit>()
             coEvery { deleteChatDataUseCase() } coAnswers {
