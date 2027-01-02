@@ -342,7 +342,7 @@ internal class ChatbotViewModel(
     private val livechatSends = SupervisorJob(viewModelScope.coroutineContext[Job])
 
     // A reset or delete belongs to the visitor who asked for it. They are children of this job so the
-    // host's next session invalidation can cancel them, and how they end never reaches that visitor.
+    // host's next session invalidation can cancel them, and how they end never reaches the next visitor.
     private val conversationReplacements = SupervisorJob(viewModelScope.coroutineContext[Job])
 
     // Tells a reset whether the visitor it renews the token for is still the chat's.

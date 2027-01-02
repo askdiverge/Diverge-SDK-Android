@@ -2291,6 +2291,28 @@ internal class ChatbotViewModelTest {
     }
 
     @Test
+    fun `a token renewed for a visitor the host replaces while their livechat closes is dropped`() = runTest {
+        val repository = livechatRepository(livechatSync(), livechatSync(), livechatSync())
+        val closed = CompletableDeferred<Unit>()
+        coEvery { repository.closeLivechat(any()) } coAnswers {
+            closed.await()
+            Result.success(Unit)
+        }
+        var isReplaced = false
+        coEvery { renewTokenUseCase(any()) } coAnswers {
+            runCatching { firstArg<suspend () -> Unit>().invoke() }.onSuccess { isReplaced = true }
+        }
+        val viewModel = createLivechatViewModel(repository, mockk(relaxed = true)) { awaitCancellation() }
+        viewModel.resetConversation()
+        coVerify(exactly = 1) { repository.closeLivechat(any()) }
+
+        sessionInvalidations.emit(Unit)
+        closed.complete(Unit)
+
+        assertFalse(isReplaced)
+    }
+
+    @Test
     fun `a token renewed while the chat reconnects for the same visitor is kept`() = runTest {
         val token = CompletableDeferred<Unit>()
         var isReplaced = false

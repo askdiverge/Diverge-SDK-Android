@@ -62,7 +62,8 @@
 - A visitor who signs in while a reset or Delete my data is under way keeps their own session. The
   token `createNewToken()` returned for the visitor before them used to replace theirs, so their
   next message went to that visitor's conversation, and a finished delete cleared their chat and the
-  session metadata waiting for it
+  session metadata waiting for it. A token `fetchToken()` returns after the visitor changed is
+  dropped too
 
 ## [1.1.1] - 2026-11-27
 
