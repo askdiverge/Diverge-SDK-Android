@@ -56,6 +56,8 @@
 
 ### Fixed
 
+- Tapping a product card or Privacy Policy no longer crashes your app when no app on the device can
+  open the link and you pass no `onUrlClick`. The tap does nothing, as for links in messages
 - A livechat message still waiting behind an earlier one goes back to the composer when Reset
   conversation or Delete my data fails, unless the visitor has typed something else. It was lost
 - Delete my data can no longer be confirmed while a conversation reset is under way
