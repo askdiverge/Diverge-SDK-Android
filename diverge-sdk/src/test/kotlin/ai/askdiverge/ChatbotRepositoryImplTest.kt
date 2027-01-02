@@ -372,6 +372,24 @@ class ChatbotRepositoryImplTest {
 
             verify(exactly = 0) { tokenLocalDataSource.setToken(any()) }
         }
+
+        @Test
+        fun `a connect that was cancelled does not report the host's late error`() = runTest {
+            val answer = CompletableDeferred<Unit>()
+            every { tokenLocalDataSource.getToken() } returns null
+            coEvery { chatbotCallbacks.fetchToken() } coAnswers {
+                withContext(NonCancellable) { answer.await() }
+                throw IllegalStateException("offline")
+            }
+            var reported: Result<Unit>? = null
+            val connect = launch(UnconfinedTestDispatcher(testScheduler)) { reported = repository.startSession() }
+
+            connect.cancel()
+            answer.complete(Unit)
+            connect.join()
+
+            assertNull(reported)
+        }
     }
 
     @Nested

@@ -99,6 +99,10 @@ issued, and its `exp` claim says when it expires.
   or a `visitor.data.deleted` event already removed it, the data is deleted: return success.
   Return failure in every other case, so the visitor is not told their data was deleted when your
   backend cannot confirm it.
+- `sessionInvalidations()` emits when the visitor logs in or out. A `createNewToken()` or
+  `deleteChatData()` under way still runs to its end, and the chat ignores its result: leave the
+  token you have since stored for the next visitor in place, and set no session metadata for the
+  earlier one. What those two callbacks store or forget themselves needs no emission.
 
 A token the API refuses keeps the chat on its error screen until `fetchToken()` returns one the API
 accepts. When the visitor's data is deleted elsewhere, the API sends a signed `visitor.data.deleted`

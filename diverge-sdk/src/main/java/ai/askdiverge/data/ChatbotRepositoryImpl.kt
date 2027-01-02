@@ -219,7 +219,7 @@ internal class ChatbotRepositoryImpl(
     private suspend fun resolveToken(): Result<String> {
         tokenLocalDataSource.getToken()?.let { cachedToken -> return Result.success(cachedToken) }
 
-        val token = chatbotCallbacks.fetchToken()
+        val token = runCatchingCancellable { chatbotCallbacks.fetchToken().getOrThrow() }
         // A host that cannot be cancelled still answers a connect the chat has given up, by which time
         // the visitor may be a different one.
         currentCoroutineContext().ensureActive()

@@ -340,6 +340,7 @@ internal class ChatbotViewModel(
     // for the previous to finish, keeping the order. They are children of this job so a teardown
     // can cancel them together.
     private val livechatSends = SupervisorJob(viewModelScope.coroutineContext[Job])
+    private var lastLivechatSend: Job? = null
 
     // A reset or delete belongs to the visitor who asked for it. They are children of this job so the
     // host's next session invalidation can cancel them, and how they end never reaches the next visitor.
@@ -347,7 +348,6 @@ internal class ChatbotViewModel(
 
     // Tells a reset whether the visitor it renews the token for is still the chat's.
     private var hostInvalidations = 0
-    private var lastLivechatSend: Job? = null
 
     // Snapshots synced while a send or reply is in flight wait for it: a livechat send's server id
     // must be known so its echo is recognised, and notes and messages must not land above the

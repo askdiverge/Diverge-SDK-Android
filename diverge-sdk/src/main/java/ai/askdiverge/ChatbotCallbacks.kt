@@ -53,8 +53,9 @@ interface ChatbotCallbacks {
      * Emits when the token [fetchToken] returns may have changed, such as after a login or logout.
      * The chatbot drops its current token and fetches it again; unlike [createNewToken], nothing is reset on the backend.
      * A [createNewToken] or [deleteChatData] under way runs to its end, and the chatbot ignores its
-     * result; it should leave the token your app has since stored for the next visitor in place. What
-     * those two callbacks store or forget themselves needs no emission.
+     * result; it should leave the token your app has since stored for the next visitor in place, and set
+     * no session metadata for the earlier one. What those two callbacks store or forget themselves
+     * needs no emission.
      */
     fun sessionInvalidations(): Flow<Unit> = emptyFlow()
 
