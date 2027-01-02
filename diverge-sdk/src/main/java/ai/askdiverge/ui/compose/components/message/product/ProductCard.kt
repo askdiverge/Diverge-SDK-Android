@@ -24,6 +24,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import ai.askdiverge.domain.model.AttachmentUrl
+import ai.askdiverge.ui.compose.extension.openUriIfPossible
 import ai.askdiverge.ui.compose.theme.assistantMessageText
 import ai.askdiverge.ui.compose.theme.mutedText
 import ai.askdiverge.ui.compose.theme.productDiscountPrice
@@ -49,7 +50,7 @@ internal fun ProductCard(
             if (onUrlClick != null) {
                 onUrlClick(product.url)
             } else {
-                uriHandler.openUri(product.url)
+                uriHandler.openUriIfPossible(product.url)
             }
         }
     ) {

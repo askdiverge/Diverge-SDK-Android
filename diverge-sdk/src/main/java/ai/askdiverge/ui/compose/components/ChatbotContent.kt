@@ -59,6 +59,7 @@ import ai.askdiverge.ui.compose.components.livechat.LivechatLeaveDialog
 import ai.askdiverge.ui.compose.components.livechat.LivechatRatingDialog
 import ai.askdiverge.ui.compose.components.livechat.LivechatWaitingFormCard
 import ai.askdiverge.ui.compose.extension.measureInputBarHeight
+import ai.askdiverge.ui.compose.extension.openUriIfPossible
 import ai.askdiverge.ui.compose.previewprovider.ChatbotUiStatePreviewProvider
 import ai.askdiverge.ui.compose.previewprovider.emptyEndOfPaginationHistory
 import ai.askdiverge.ui.compose.theme.ChatbotTheme
@@ -351,12 +352,7 @@ internal fun ChatbotContent(
                             if (onUrlClick != null) {
                                 onUrlClick(url)
                             } else {
-                                try {
-                                    uriHandler.openUri(url)
-                                } catch (_: IllegalArgumentException) {
-                                    // No app can open the link, so the tap does nothing, as for
-                                    // links in messages.
-                                }
+                                uriHandler.openUriIfPossible(url)
                             }
                         },
                         onDismiss = onBannerDismiss
@@ -526,7 +522,7 @@ internal fun ChatbotContent(
                 if (onUrlClick != null) {
                     onUrlClick(url)
                 } else {
-                    uriHandler.openUri(url)
+                    uriHandler.openUriIfPossible(url)
                 }
             },
             onDownloadChatDataClick = {
