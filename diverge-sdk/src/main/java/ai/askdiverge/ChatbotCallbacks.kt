@@ -52,6 +52,7 @@ interface ChatbotCallbacks {
     /**
      * Emits when the token [fetchToken] returns may have changed, such as after a login or logout.
      * The chatbot drops its current token and fetches it again; unlike [createNewToken], nothing is reset on the backend.
+     * A [createNewToken] or [deleteChatData] under way runs to its end, and the chatbot ignores its result.
      */
     fun sessionInvalidations(): Flow<Unit> = emptyFlow()
 

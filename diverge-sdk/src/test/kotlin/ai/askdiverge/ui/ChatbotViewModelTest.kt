@@ -2244,6 +2244,71 @@ internal class ChatbotViewModelTest {
     }
 
     @Test
+    fun `a reset or delete that ends after the host invalidates the session leaves the next visitor's chat alone`() =
+        runTest {
+            val starts = listOf(ChatbotViewModel::resetConversation, ChatbotViewModel::deleteChatData)
+            val outcomes = listOf(Result.success(Unit), Result.failure(IllegalStateException("offline")))
+            every { sendMessageUseCase(message = any(), images = any(), currentPage = null) } returns MutableSharedFlow()
+            starts.flatMap { start -> outcomes.map { outcome -> start to outcome } }.forEach { (start, outcome) ->
+                val host = CompletableDeferred<Result<Unit>>()
+                coEvery { renewTokenUseCase(any()) } coAnswers { host.await() }
+                coEvery { deleteChatDataUseCase() } coAnswers { host.await() }
+                val viewModel = createViewModel()
+                start(viewModel)
+                sessionInvalidations.emit(Unit)
+                viewModel.send(message = "from the next visitor")
+                val nextVisitorState = viewModel.uiState.value
+                clearMocks(invalidateSessionUseCase, answers = false)
+
+                host.complete(outcome)
+
+                assertFalse(nextVisitorState.isResettingConversation)
+                assertFalse(nextVisitorState.isDeletingChatData)
+                assertEquals(1, nextVisitorState.conversation.size)
+                assertEquals(nextVisitorState, viewModel.uiState.value)
+                verify(exactly = 0) { invalidateSessionUseCase() }
+            }
+        }
+
+    @Test
+    fun `a token renewed for a visitor the host has replaced is dropped and closes no livechat`() = runTest {
+        val repository = livechatRepository(livechatSync(), livechatSync(), livechatSync())
+        coEvery { repository.closeLivechat(any()) } returns Result.success(Unit)
+        val token = CompletableDeferred<Unit>()
+        var isReplaced = false
+        coEvery { renewTokenUseCase(any()) } coAnswers {
+            token.await()
+            runCatching { firstArg<suspend () -> Unit>().invoke() }.onSuccess { isReplaced = true }
+        }
+        val viewModel = createLivechatViewModel(repository, mockk(relaxed = true)) { awaitCancellation() }
+        viewModel.resetConversation()
+
+        sessionInvalidations.emit(Unit)
+        token.complete(Unit)
+
+        assertFalse(isReplaced)
+        coVerify(exactly = 0) { repository.closeLivechat(any()) }
+    }
+
+    @Test
+    fun `a token renewed while the chat reconnects for the same visitor is kept`() = runTest {
+        val token = CompletableDeferred<Unit>()
+        var isReplaced = false
+        coEvery { renewTokenUseCase(any()) } coAnswers {
+            token.await()
+            runCatching { firstArg<suspend () -> Unit>().invoke() }.onSuccess { isReplaced = true }
+        }
+        val viewModel = createViewModel()
+        viewModel.onHistoryLoadFailed(ChatbotException.SessionExpired())
+        viewModel.resetConversation()
+
+        viewModel.retry()
+        token.complete(Unit)
+
+        assertTrue(isReplaced)
+    }
+
+    @Test
     fun `when the host invalidates the session expect the history reloaded with the new session`() = runTest {
         val viewModel = createViewModel()
         collectHistory(viewModel)

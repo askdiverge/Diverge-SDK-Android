@@ -59,6 +59,10 @@
 - A livechat message still waiting behind an earlier one goes back to the composer when Reset
   conversation or Delete my data fails, unless the visitor has typed something else. It was lost
 - Delete my data can no longer be confirmed while a conversation reset is under way
+- A visitor who signs in while a reset or Delete my data is under way keeps their own session. The
+  token `createNewToken()` returned for the visitor before them used to replace theirs, so their
+  next message went to that visitor's conversation, and a finished delete cleared their chat and the
+  session metadata waiting for it
 
 ## [1.1.1] - 2026-11-27
 
