@@ -39,6 +39,8 @@ import ai.askdiverge.domain.model.livechat.LivechatSync
 import ai.askdiverge.domain.model.livechat.LivechatVisitorMessageRequest
 import ai.askdiverge.domain.model.metadata.SessionMetadataPatch
 import ai.askdiverge.domain.model.message.incoming.Message
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -217,6 +219,10 @@ internal class ChatbotRepositoryImpl(
     private suspend fun resolveToken(): Result<String> {
         tokenLocalDataSource.getToken()?.let { cachedToken -> return Result.success(cachedToken) }
 
-        return chatbotCallbacks.fetchToken().onSuccess(tokenLocalDataSource::setToken)
+        val token = chatbotCallbacks.fetchToken()
+        // A host that cannot be cancelled still answers a connect the chat has given up, by which time
+        // the visitor may be a different one.
+        currentCoroutineContext().ensureActive()
+        return token.onSuccess(tokenLocalDataSource::setToken)
     }
 }
